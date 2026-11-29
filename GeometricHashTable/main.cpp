@@ -29,32 +29,34 @@ static inline void PrintUsage()
 
 static Triangle GetTriangle(const std::string_view& triangleStr)
 {
-	Point3 p1, p2, p3;
+	Triangle triangle;
 
 	detail::from_chars_result res;
 
 	const auto& start = res.ptr;
 	const auto end = triangleStr.data() + triangleStr.size();
 
-	res = std::from_chars(triangleStr.data() + 2 * BRACE_LEN, end, p1.x);
+	res = std::from_chars(triangleStr.data() + 2 * BRACE_LEN, end, triangle[0].x);
 
-	res = std::from_chars(start + COMMA_LEN, end, p1.y);
+	res = std::from_chars(start + COMMA_LEN, end, triangle[0].y);
 
-	res = std::from_chars(start + COMMA_LEN, end, p1.z);
+	res = std::from_chars(start + COMMA_LEN, end, triangle[0].z);
 
-	res = std::from_chars(start + 2 * BRACE_LEN, end, p2.x);
+	res = std::from_chars(start + 2 * BRACE_LEN, end, triangle[1].x);
 
-	res = std::from_chars(start + COMMA_LEN, end, p2.y);
+	res = std::from_chars(start + COMMA_LEN, end, triangle[1].y);
 
-	res = std::from_chars(start + COMMA_LEN, end, p2.z);
+	res = std::from_chars(start + COMMA_LEN, end, triangle[1].z);
 
-	res = std::from_chars(start + 2 * BRACE_LEN, end, p3.x);
+	res = std::from_chars(start + 2 * BRACE_LEN, end, triangle[2].x);
 
-	res = std::from_chars(start + COMMA_LEN, end, p3.y);
+	res = std::from_chars(start + COMMA_LEN, end, triangle[2].y);
 
-	res = std::from_chars(start + COMMA_LEN, end, p3.z);
+	res = std::from_chars(start + COMMA_LEN, end, triangle[2].z);
 
-	return { p1, p2, p3 };
+	triangle.Normalize();
+
+	return triangle;
 }
 
 static inline bool AreValidInputArgs(const std::string& stlFileStr)
