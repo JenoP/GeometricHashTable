@@ -72,32 +72,35 @@ struct Triangle : public std::array<Point3, 3>
 	using Base::Base;
 
 	Triangle(const Point3& p1, const Point3& p2, const Point3& p3)
-	{
-		this->at(0) = p1;
-		this->at(1) = p2;
-		this->at(2) = p3;
-
-		Normalize();
-	}
-
-	void Normalize()
+		: Base(p1, p2, p3)
 	{
 		std::sort(this->begin(), this->end());
 	}
+
+	Triangle& GetNormalizedTriangle()
+	{
+		std::sort(this->begin(), this->end());
+
+		return *this;
+	}
 };
 
-inline void GetVertex(const std::string_view& str, Point3& p)
+inline void GetVertex(const std::string_view& vertexStr, Point3& vertex)
 {
 	using namespace detail;
 
-	if (!str.starts_with(VERTEX_STR))
+	if (!vertexStr.starts_with(VERTEX_STR))
 	{
 		throw std::invalid_argument("vertex not found.");
 	}
 
-	from_chars_result res = std::from_chars(str.data() + VERTEX_LEN + WHITESPACE_LEN, str.data() + str.size(), p.x);
+	const auto end = vertexStr.data() + vertexStr.size();
 
-	res = std::from_chars(res.ptr + WHITESPACE_LEN, str.data() + str.size(), p.y);
+	auto res = std::from_chars(vertexStr.data() + VERTEX_LEN + WHITESPACE_LEN,
+		end, vertex.x);
 
-	res = std::from_chars(res.ptr + WHITESPACE_LEN, str.data() + str.size(), p.z);
+	for (auto* val : { &vertex.y, &vertex.z })
+	{
+		res = std::from_chars(res.ptr + WHITESPACE_LEN, end, *val);
+	}
 }

@@ -377,6 +377,12 @@ int RunLookupBenchmarks(const BenchmarkOptions& options)
 	std::cout << "\nLookup (" << options.lookupIterations << " iterations)\n";
 	RunLookupBenchmark("lookup-known", table, known, options.lookupIterations, true);
 	RunLookupBenchmark("lookup-known-reordered", table, reordered, options.lookupIterations, true);
+	const Triangle withinTolerance = BuildTriangle(
+		0.0, 0.0, 0.0,
+		1.0, 0.0, 0.6661729,
+		1.0, 1.0, 0.6646931 + detail::EPSILON / 10.0);
+	RunLookupBenchmark("lookup-within-tolerance-hit", table, withinTolerance,
+		options.lookupIterations, true);
 	RunLookupBenchmark("lookup-missing", table, missing, options.lookupIterations, false);
 
 	const Triangle nearTolerance = BuildTriangle(

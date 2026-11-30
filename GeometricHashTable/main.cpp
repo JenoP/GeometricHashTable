@@ -32,31 +32,31 @@ static Triangle GetTriangle(const std::string_view& triangleStr)
 	Triangle triangle;
 
 	detail::from_chars_result res;
-
 	const auto& start = res.ptr;
 	const auto end = triangleStr.data() + triangleStr.size();
 
 	res = std::from_chars(triangleStr.data() + 2 * BRACE_LEN, end, triangle[0].x);
 
-	res = std::from_chars(start + COMMA_LEN, end, triangle[0].y);
-
-	res = std::from_chars(start + COMMA_LEN, end, triangle[0].z);
+	for (auto* val : { &triangle[0].y, &triangle[0].z })
+	{
+		res = std::from_chars(res.ptr + COMMA_LEN, end, *val);
+	}
 
 	res = std::from_chars(start + 2 * BRACE_LEN, end, triangle[1].x);
 
-	res = std::from_chars(start + COMMA_LEN, end, triangle[1].y);
-
-	res = std::from_chars(start + COMMA_LEN, end, triangle[1].z);
+	for (auto* val : { &triangle[1].y, &triangle[1].z })
+	{
+		res = std::from_chars(res.ptr + COMMA_LEN, end, *val);
+	}
 
 	res = std::from_chars(start + 2 * BRACE_LEN, end, triangle[2].x);
 
-	res = std::from_chars(start + COMMA_LEN, end, triangle[2].y);
+	for (auto* val : { &triangle[2].y, &triangle[2].z })
+	{
+		res = std::from_chars(res.ptr + COMMA_LEN, end, *val);
+	}
 
-	res = std::from_chars(start + COMMA_LEN, end, triangle[2].z);
-
-	triangle.Normalize();
-
-	return triangle;
+	return triangle.GetNormalizedTriangle();
 }
 
 static inline bool AreValidInputArgs(const std::string& stlFileStr)
@@ -88,23 +88,25 @@ int main(int argc, char* argv[])
 
 		HashTable hashTable(MAX_TRIANGLES);
 
-		auto start = std::chrono::steady_clock::now();
-		hashTable.Construct(stlFileStr);
-		auto end = std::chrono::steady_clock::now();
+		using namespace std;
 
-		auto elapsedTime = std::chrono::duration_cast<std::chrono::milliseconds>(end - start).count();
+		auto start = chrono::steady_clock::now();
+		hashTable.Construct(stlFileStr);
+		auto end = chrono::steady_clock::now();
+
+		auto elapsedTime = chrono::duration_cast<chrono::milliseconds>(end - start).count();
 		std::cout << "Time taken for Hash table construction: " << elapsedTime << " MILLIseconds" << '\n';
 
 		const auto triangle = GetTriangle(argv[2]);
 
-		start = std::chrono::steady_clock::now();
+		start = chrono::steady_clock::now();
 		auto triangleExists = hashTable.Lookup(triangle);
-		end = std::chrono::steady_clock::now();
+		end = chrono::steady_clock::now();
 
 		std::cout << "Given triangle " << (triangleExists ? "" : "NOT ") << "exists." << '\n';
 
-		elapsedTime = std::chrono::duration_cast<std::chrono::nanoseconds>(end - start).count();
-		std::cout << "Time taken for given triangle Lookup: " << elapsedTime << " NANOseconds" << '\n';
+		elapsedTime = chrono::duration_cast<chrono::nanoseconds>(end - start).count();
+		std::cout << "Time taken for triangle lookup: " << elapsedTime << " NANOseconds" << '\n';
 
 		return EXIT_SUCCESS;
 	}

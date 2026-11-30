@@ -1,26 +1,26 @@
 # Geometric Hash Table
 
-A high-performance C++20 geometric lookup table for ASCII STL meshes. The implementation normalizes every triangle into a deterministic vertex order and maps it to a dense, fixed-size bucket using a tolerance-aware 64-bit hash.
+A C++20 geometric lookup table for ASCII STL meshes. It normalizes triangles into a deterministic vertex order and maps them to a dense, fixed-size table using a quantized 64-bit hash.
 
-The table stores at most one triangle per bucket. It is intentionally a flat lookup structure rather than a chained hash table: construction and lookup remain cache-friendly, while a hash collision retains only the first triangle assigned to that bucket.
+The table stores at most one triangle per bucket. It uses a flat array of optional triangle slots rather than chains or probing. If two different triangles map to the same bucket, the first one remains there and later colliding triangles are not stored. Choose the table size with this trade-off in mind: larger tables reduce collisions but use more memory.
 
 ## Project layout
 
 | Project | Role |
 |---|---|
-| `GeometricHashTable` | Base library, STL construction and triangle lookup implementation, and command-line executable |
+| `GeometricHashTable` | Application project containing the STL construction, hashing, lookup implementation, and command-line executable |
 | `GeometricHashTable.Tests` | GoogleTest suite for parsing, hashing, normalization, reconstruction, collision, and lookup behavior |
 | `GeometricHashTable.Benchmarks` | Release-oriented construction, lookup, initialization, hash, and distribution benchmarks |
 | `GeometricHashTable.Coverage` | Instrumented test executable for Microsoft Visual Studio Code Coverage |
 
 ## How it works
 
-1. **Parse:** `HashTable::Construct()` reads ASCII STL text and processes each `outer loop` containing three `vertex` records. `GetVertex()` parses each `vertex` record into an existing `Point3&` output.
-2. **Normalize:** `Triangle::Normalize()` sorts the three points lexicographically by X, Y, then Z, making vertex permutations equivalent.
-3. **Quantize:** `Hash.h` converts coordinates to integer cells using a configurable tolerance.
-4. **Mix:** Each point is hashed with `mix64()`, a SplitMix64 finalizer. For normal lookups, triangle vertex hashes are sorted before the final mixing step.
-5. **Store:** `_ConstructTriangle()` computes a bucket and stores one `Triangle` in `std::vector<std::optional<Triangle>>`.
-6. **Lookup:** `Lookup()` computes the same bucket and compares the stored triangle with the query using `Point3`'s `1e-6` absolute-coordinate equality.
+1. **Read ASCII STL:** `HashTable::Construct()` scans for lines beginning with `outer loop` and reads the following three lines as vertex records. Binary STL is not supported.
+2. **Parse coordinates:** `GetVertex()` fills a caller-provided `Point3&`. It requires the `vertex` prefix, then uses `std::from_chars` to read three coordinates.
+3. **Normalize:** The `Triangle` point constructor and `GetNormalizedTriangle()` sort vertices lexicographically by X, then Y, then Z. This makes construction and lookups independent of vertex order when using the normal `Triangle` constructor.
+4. **Hash:** Coordinates are quantized with `std::llround(coordinate / tolerance)`, then mixed with `mix64()`. By default, triangle vertex hashes are sorted before combining, so the hash is order-independent.
+5. **Store:** `_ConstructTriangle()` stores a triangle in its computed slot only if that slot is empty.
+6. **Lookup:** `Lookup()` hashes the query to one slot and compares its triangle using `Point3`'s strict per-coordinate absolute tolerance of `1e-6`.
 
 Primary source files:
 
@@ -32,8 +32,8 @@ Primary source files:
 ## Requirements
 
 - Windows
-- Visual Studio 2022 or later with Desktop development with C++ and C++20 support
-- MSVC `v145` build tools
+- Visual Studio with the Desktop development with C++ workload and C++20 support
+- MSVC `v145` build tools (the toolset selected by these project files)
 - NuGet for package restore
 - Microsoft Code Coverage Console for gated coverage collection
 
@@ -71,17 +71,18 @@ GetVertex("vertex 1.25 -2.5 3.75", parsedVertex);
 // parsedVertex == Point3{ 1.25, -2.5, 3.75 }
 ```
 
-`GetVertex()` uses a reference output parameter and is not nullable. Callers must provide a valid `Point3&`.
+`GetVertex()` requires a valid `Point3&` output argument. Its parsing behavior is intentionally low-level and permissive: after confirming the `vertex` prefix, it does not check that every coordinate was fully and successfully parsed. For malformed or missing numeric fields, the corresponding output component may remain unchanged; numeric prefixes such as `1e` can parse as `1`, trailing text is ignored, and out-of-range values may become infinity. Supply well-formed ASCII STL vertex lines; this parser should not be treated as input validation.
 
-### Construction behavior
+### Construction and lookup behavior
 
-- A table of size `0` has no storage; construction succeeds for an empty STL.
-- `Construct()` resizes storage to the configured table size.
-- Repeated construction is additive for successfully parsed facets.
-- Reconstructing the same facet is safe and does not change lookup results.
-- An unopened file throws `std::invalid_argument`.
-- Malformed or incomplete vertex/facet data throws `std::invalid_argument` or `std::runtime_error` from parsing helpers.
-- A malformed reconstruction does not explicitly clear an earlier successful table state.
+- `HashTable` is constructed with a fixed bucket count. `Construct()` resizes its storage to that count.
+- A valid STL facet has an `outer loop` followed by three valid vertex records.
+- Repeated calls to `Construct()` retain existing slots and can add facets from subsequent files. Constructing the same facet again does not change lookup results.
+- If opening a file fails, `Construct()` throws `std::invalid_argument`. If a scanned line does not start with `vertex`, parsing throws `std::invalid_argument`.
+- Construction is incremental: an error while parsing a later facet does not roll back triangles already inserted.
+- A hash collision is not resolved: only the first triangle in a bucket is kept.
+- `Lookup()` checks only the bucket computed for the query. A coordinate difference within the equality tolerance can still hash to another bucket, so epsilon equality does not guarantee a successful lookup across quantization boundaries.
+- The table is not a general-purpose collision-resolving map; size it for the expected input and collision trade-off.
 
 ## Command-line executable
 
@@ -107,13 +108,13 @@ Run the GoogleTest executable directly:
 .\x64\Release\GeometricHashTable.Tests.exe
 ```
 
-It is also available as a Visual Studio Test Explorer project. The suite now contains 69 tests across point, triangle, parser, hash, and hash-table behavior.
+The GoogleTest suite contains 71 tests across point, triangle, parser, hash, and hash-table behavior. The coverage executable builds this same test source, so coverage collection runs the same suite rather than a separate set of tests.
 
 The tests cover, among other cases:
 
-- positive, negative, scientific, CRLF, and whitespace-formatted coordinates
-- malformed, missing, overflow, empty, and incomplete vertex input
-- reference-based `GetVertex()` parsing for positive, negative, scientific, trailing, and non-finite coordinate input
+- positive, negative, scientific, CRLF, whitespace-formatted, and very small finite coordinates
+- parser prefix validation and the current behavior for malformed, missing, out-of-range, incomplete-exponent, trailing, and non-finite coordinate input
+- reference-based `GetVertex()` parsing; malformed numeric fields are characterized rather than assumed to throw
 - point equality and lexicographic ordering
 - NaN-characterized behavior and negative-zero quantization
 - every triangle vertex permutation
@@ -153,14 +154,12 @@ Measured groups include:
 
 - construction at 250k, 1m, and 4m buckets
 - serial, parallel, and bulk slot initialization
-- known, reordered, missing, tolerance, collision, and mixed lookups
-- randomized lookup checksum workloads
-- order-independent and winding-sensitive triangle hashes
-- point, quantization, mixer, and reference-based `GetVertex()` microbenchmarks
+- exact, reordered, within-tolerance successful, missing, near-tolerance, mixed, randomized, and collision lookup workloads
+- order-independent and winding-sensitive triangle hashes, plus point, quantization, mixer, and reference-based `GetVertex()` microbenchmarks
 - hash distribution across 4096 buckets
 - tolerance and triangle-normalization microbenchmarks
 
-Benchmark checksum mismatches fail the executable. Timings are observations; they are not asserted performance thresholds.
+Lookup workloads validate expected results with checksums and fail the executable on a mismatch. Benchmark timings are observations, not asserted performance thresholds; run Release builds on a representative, otherwise-idle machine when comparing results.
 
 ## Code coverage
 
@@ -186,14 +185,7 @@ The thresholds are configurable:
   -MinimumSourceBlockCoverage 90
 ```
 
-A recent Debug coverage run reported:
-
-- **96.88%** overall lines
-- **97.95%** overall blocks
-- **100%** lines and blocks for `Hash.h`
-- **69/69** unit tests passing
-
-Coverage totals can vary with compiler and test-environment versions, so use the generated XML and script gate as the authoritative result.
+In the latest verified Debug run, all **71 tests passed** and the selected base-code sources reached **97.78% line coverage** and **98.91% block coverage**. Coverage totals can vary with compiler and environment versions; use the generated XML and script gate as the authoritative result.
 
 ## Continuous integration
 
@@ -201,24 +193,24 @@ Coverage totals can vary with compiler and test-environment versions, so use the
 
 1. restores NuGet packages;
 2. builds the solution for x64 Release;
-3. runs all unit tests;
-4. runs a short benchmark smoke workload with 32 lookup iterations;
-5. rebuilds and runs an instrumented Debug coverage executable containing 69 shared unit tests;
-6. enforces the coverage thresholds; and
-7. uploads `coverage.xml` as `geometric-hash-table-coverage`.
+3. runs the unit-test executable;
+4. runs a benchmark smoke workload with one construction run and 32 lookup iterations;
+5. rebuilds and runs the instrumented Debug coverage executable with the shared 71-test suite;
+6. enforces the configured coverage thresholds; and
+7. uploads the coverage XML as the `geometric-hash-table-coverage` artifact.
 
 ## Data and collision limitations
 
 - Only ASCII STL files are supported; binary STL input is not handled.
-- Construction scans `outer loop` blocks and ignores unrelated solid/facet text.
-- Only the first triangle placed in a bucket is retained.
-- `HashTable::Lookup()` is exact for the stored normalized triangle and uses the point epsilon for equality.
-- Quantization and hash bucket reduction are separate operations. A coordinate difference within the equality epsilon can occasionally cross a quantization bucket boundary, so the lookup is not guaranteed to match every epsilon-equal triangle.
-- Results depend on a selected table size: larger tables reduce collision pressure, but reserve a dense optional-triangle slot for every bucket.
+- Construction scans for `outer loop` and reads the next three lines as vertex records; unrelated text outside those records is ignored.
+- `GetVertex()` checks the `vertex` prefix but does not validate complete or successful parsing of all three numbers. Use well-formed input.
+- Only the first triangle placed in a bucket is retained; collisions can make otherwise valid triangles unavailable for lookup.
+- `HashTable::Lookup()` hashes to a single bucket and compares against the stored triangle with strict `1e-6` per-coordinate equality.
+- Quantization and equality are distinct operations. Even a coordinate difference smaller than the equality tolerance can cross a quantization boundary and produce a different lookup bucket.
+- The table allocates a dense optional-triangle slot for each configured bucket; larger tables reduce collision pressure at a memory cost.
 
 ## Repository conventions
 
-- Keep new unit tests in `GeometricHashTable.Tests/HashTable.GoogleTests.cpp`.
-- Include behavioral additions in `GeometricHashTable.Coverage/GeometricHashTable.Coverage.vcxproj` through the shared test source file.
+- Keep unit tests in `GeometricHashTable.Tests/HashTable.GoogleTests.cpp`; the coverage project compiles this shared test source as well.
 - Keep benchmark-only workloads in `GeometricHashTable.Benchmarks/Benchmarks.cpp`.
 - Do not use benchmark timings as correctness assertions; use checksum and result validation for benchmark correctness.
