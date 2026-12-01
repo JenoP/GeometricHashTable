@@ -53,7 +53,7 @@ Triangle BuildTriangle(double x1, double y1, double z1,
 
 std::filesystem::path WavySurfacePath() {
 	return std::filesystem::path(__FILE__).parent_path().parent_path() /
-		"GeometricHashTable" / "wavy_surface_100000.stl";
+		"GeometricHashTable.Console" / "wavy_surface_100000.stl";
 }
 
 } // namespace

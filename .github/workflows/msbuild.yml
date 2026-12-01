@@ -48,7 +48,7 @@ jobs:
     - name: Run benchmark smoke test
       working-directory: ${{env.GITHUB_WORKSPACE}}
       shell: pwsh
-      run: .\x64\Release\GeometricHashTable.Benchmarks.exe .\GeometricHashTable\wavy_surface_100000.stl 1 32
+      run: .\x64\Release\GeometricHashTable.Benchmarks.exe .\GeometricHashTable.Console\wavy_surface_100000.stl 1 32
 
     - name: Collect and gate code coverage
       working-directory: ${{env.GITHUB_WORKSPACE}}

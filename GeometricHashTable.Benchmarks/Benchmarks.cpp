@@ -99,8 +99,8 @@ BenchmarkOptions ParseOptions(int argc, char* argv[])
 
 	if (options.stlPath.empty())
 	{
-		options.stlPath = std::filesystem::path(__FILE__).parent_path().parent_path() /
-			"GeometricHashTable" / "wavy_surface_100000.stl";
+		const std::filesystem::path repositoryRoot = std::filesystem::path(__FILE__).parent_path().parent_path();
+		options.stlPath = repositoryRoot / "GeometricHashTable.Console" / "wavy_surface_100000.stl";
 	}
 
 	return options;

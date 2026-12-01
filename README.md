@@ -59,7 +59,7 @@ All four Visual Studio projects are configured for Win32 and x64. The commands b
 #include "GeometricHashTable/HashTable.h"
 
 HashTable table(1'000'000);
-table.Construct("GeometricHashTable/wavy_surface_100000.stl");
+table.Construct("GeometricHashTable.Console/wavy_surface_100000.stl");
 
 Triangle triangle(
 	Point3{ 0.0, 0.0, 0.0 },
@@ -85,7 +85,7 @@ The triangle argument contains three brace-delimited points. Quote the argument 
 
 ```powershell
 .\x64\Release\GeometricHashTable.exe `
-  .\GeometricHashTable\wavy_surface_100000.stl `
+  .\GeometricHashTable.Console\wavy_surface_100000.stl `
   "{{0.0,0.0,0.0}{1.0,0.0,0.6661729}{1.0,1.0,0.6646931}}"
 ```
 
@@ -123,7 +123,7 @@ GeometricHashTable.Benchmarks.exe [stl-file] [construction-runs] [lookup-iterati
 
 Defaults:
 
-- STL: `GeometricHashTable/wavy_surface_100000.stl`
+- STL: `GeometricHashTable.Console/wavy_surface_100000.stl`
 - Construction runs: `5`
 - Lookup iterations: `1,000,000`
 
@@ -131,14 +131,14 @@ Run the benchmark suite with custom values:
 
 ```powershell
 .\x64\Release\GeometricHashTable.Benchmarks.exe `
-  .\GeometricHashTable\wavy_surface_100000.stl 5 1000000
+  .\GeometricHashTable.Console\wavy_surface_100000.stl 5 1000000
 ```
 
 Use a short smoke workload locally or in CI:
 
 ```powershell
 .\x64\Release\GeometricHashTable.Benchmarks.exe `
-  .\GeometricHashTable\wavy_surface_100000.stl 1 32
+  .\GeometricHashTable.Console\wavy_surface_100000.stl 1 32
 ```
 
 Measured groups include:
