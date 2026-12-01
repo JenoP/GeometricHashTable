@@ -37,6 +37,7 @@ void HashTable::Construct(const std::string& stlFileStr)
 
 void HashTable::_Initialize(const std::string& stlFileStr, std::ifstream& stlFileStream)
 {
+	// Disable stream buffering to reduce memory overhead.
 	stlFileStream.rdbuf()->pubsetbuf(nullptr, 0);
 
 	stlFileStream.open(stlFileStr);

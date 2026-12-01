@@ -12,6 +12,11 @@ namespace detail
 	static constexpr auto VERTEX_LEN = 6; // Length of string "vertex".
 	static constexpr auto WHITESPACE_LEN = 1; // Length of whitespace character.
 
+	inline bool IsAlmostEqual(const double a, const double b)
+	{
+		return std::abs(a - b) < detail::EPSILON;
+	}
+
 	struct from_chars_result : public std::from_chars_result
 	{
 		using Base = std::from_chars_result;
@@ -33,13 +38,10 @@ struct Point3
 {
 	double x = 0.0, y = 0.0, z = 0.0;
 
-	bool IsAlmostEqual(const double& a, const double& b) const
-	{
-		return std::abs(a - b) < detail::EPSILON;
-	}
-
 	bool operator==(const Point3& other) const
 	{
+		using namespace detail;
+
 		return IsAlmostEqual(x, other.x) &&
 			IsAlmostEqual(y, other.y) &&
 			IsAlmostEqual(z, other.z);
@@ -47,17 +49,19 @@ struct Point3
 
 	bool operator<(const Point3& other) const
 	{
-		if (x != other.x)
+		using namespace detail;
+
+		if (!IsAlmostEqual(x, other.x))
 		{
 			return x < other.x;
 		}
 
-		if (y != other.y)
+		if (!IsAlmostEqual(y, other.y))
 		{
 			return y < other.y;
 		}
 
-		if (z != other.z)
+		if (!IsAlmostEqual(z, other.z))
 		{
 			return z < other.z;
 		}
@@ -96,7 +100,7 @@ inline void GetVertex(const std::string_view& vertexStr, Point3& vertex)
 
 	const auto end = vertexStr.data() + vertexStr.size();
 
-	auto res = std::from_chars(vertexStr.data() + VERTEX_LEN + WHITESPACE_LEN,
+	from_chars_result res = std::from_chars(vertexStr.data() + VERTEX_LEN + WHITESPACE_LEN,
 		end, vertex.x);
 
 	for (auto* val : { &vertex.y, &vertex.z })

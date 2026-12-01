@@ -16,8 +16,8 @@ The table stores at most one triangle per bucket. It uses a flat array of option
 ## How it works
 
 1. **Read ASCII STL:** `HashTable::Construct()` scans for lines beginning with `outer loop` and reads the following three lines as vertex records. Binary STL is not supported.
-2. **Parse coordinates:** `GetVertex()` fills a caller-provided `Point3&`. It requires the `vertex` prefix, then uses `std::from_chars` to read three coordinates.
-3. **Normalize:** The `Triangle` point constructor and `GetNormalizedTriangle()` sort vertices lexicographically by X, then Y, then Z. This makes construction and lookups independent of vertex order when using the normal `Triangle` constructor.
+2. **Parse coordinates:** `GetVertex()` fills a caller-provided `Point3&`. It requires the `vertex` prefix, then uses `std::from_chars` to read three coordinates; conversion errors throw `std::runtime_error`.
+3. **Normalize:** The `Triangle` point constructor and `GetNormalizedTriangle()` sort vertices by X, then Y, then Z, treating coordinate differences below `1e-6` as ties. This aims to make construction and lookups independent of vertex order when using the normal `Triangle` constructor; see the ordering caveat below.
 4. **Hash:** Coordinates are quantized with `std::llround(coordinate / tolerance)`, then mixed with `mix64()`. By default, triangle vertex hashes are sorted before combining, so the hash is order-independent.
 5. **Store:** `_ConstructTriangle()` stores a triangle in its computed slot only if that slot is empty.
 6. **Lookup:** `Lookup()` hashes the query to one slot and compares its triangle using `Point3`'s strict per-coordinate absolute tolerance of `1e-6`.
@@ -71,7 +71,7 @@ GetVertex("vertex 1.25 -2.5 3.75", parsedVertex);
 // parsedVertex == Point3{ 1.25, -2.5, 3.75 }
 ```
 
-`GetVertex()` requires a valid `Point3&` output argument. Its parsing behavior is intentionally low-level and permissive: after confirming the `vertex` prefix, it does not check that every coordinate was fully and successfully parsed. For malformed or missing numeric fields, the corresponding output component may remain unchanged; numeric prefixes such as `1e` can parse as `1`, trailing text is ignored, and out-of-range values may become infinity. Supply well-formed ASCII STL vertex lines; this parser should not be treated as input validation.
+`GetVertex()` requires a valid `Point3&` output argument. After confirming the `vertex` prefix, it parses three numeric fields with `std::from_chars`. A conversion error—including a malformed or missing coordinate and an out-of-range value—is reported as `std::runtime_error`. Numeric parsing is prefix-based: an incomplete exponent in the third coordinate (for example, `3e`) can be accepted as `3`, and text after the third parsed number is ignored; the same malformed token in an earlier coordinate can make the following conversion fail. Earlier output components may already have been assigned if a later conversion fails. Supply well-formed ASCII STL vertex lines; this parser is not a complete STL validator.
 
 ### Construction and lookup behavior
 
@@ -82,6 +82,7 @@ GetVertex("vertex 1.25 -2.5 3.75", parsedVertex);
 - Construction is incremental: an error while parsing a later facet does not roll back triangles already inserted.
 - A hash collision is not resolved: only the first triangle in a bucket is kept.
 - `Lookup()` checks only the bucket computed for the query. A coordinate difference within the equality tolerance can still hash to another bucket, so epsilon equality does not guarantee a successful lookup across quantization boundaries.
+- `Point3::operator<` treats each coordinate pair within `1e-6` as tied. This approximate relation is not transitive for all coordinate triples, so it may violate the strict-weak-ordering requirement of `std::sort`, which is used during triangle normalization. Near-tolerance inputs therefore remain a correctness risk until the comparator is revised.
 - The table is not a general-purpose collision-resolving map; size it for the expected input and collision trade-off.
 
 ## Command-line executable
@@ -108,13 +109,13 @@ Run the GoogleTest executable directly:
 .\x64\Release\GeometricHashTable.Tests.exe
 ```
 
-The GoogleTest suite contains 71 tests across point, triangle, parser, hash, and hash-table behavior. The coverage executable builds this same test source, so coverage collection runs the same suite rather than a separate set of tests.
+The GoogleTest suite contains 72 tests across point, triangle, parser, hash, and hash-table behavior. The coverage executable builds this same test source, so coverage collection runs the same suite rather than a separate set of tests.
 
 The tests cover, among other cases:
 
 - positive, negative, scientific, CRLF, whitespace-formatted, and very small finite coordinates
 - parser prefix validation and the current behavior for malformed, missing, out-of-range, incomplete-exponent, trailing, and non-finite coordinate input
-- reference-based `GetVertex()` parsing; malformed numeric fields are characterized rather than assumed to throw
+- `GetVertex()` conversion errors for malformed, missing, and out-of-range coordinates, plus accepted numeric prefixes and ignored trailing tokens
 - point equality and lexicographic ordering
 - NaN-characterized behavior and negative-zero quantization
 - every triangle vertex permutation
@@ -157,7 +158,7 @@ Measured groups include:
 - exact, reordered, within-tolerance successful, missing, near-tolerance, mixed, randomized, and collision lookup workloads
 - order-independent and winding-sensitive triangle hashes, plus point, quantization, mixer, and reference-based `GetVertex()` microbenchmarks
 - hash distribution across 4096 buckets
-- tolerance and triangle-normalization microbenchmarks
+- tolerance-aware point ordering and triangle-normalization microbenchmarks
 
 Lookup workloads validate expected results with checksums and fail the executable on a mismatch. Benchmark timings are observations, not asserted performance thresholds; run Release builds on a representative, otherwise-idle machine when comparing results.
 
@@ -185,7 +186,7 @@ The thresholds are configurable:
   -MinimumSourceBlockCoverage 90
 ```
 
-In the latest verified Debug run, all **71 tests passed** and the selected base-code sources reached **97.78% line coverage** and **98.91% block coverage**. Coverage totals can vary with compiler and environment versions; use the generated XML and script gate as the authoritative result.
+In the latest verified Debug run, all **72 tests passed**. The selected base-code sources reached **97.27% line coverage** and **98.07% block coverage** (Hash: 100.00% / 100.00%; Triangle: 94.59% / 96.20%; HashTable: 97.14% / 98.80%). These figures are environment-dependent; the generated XML report and script gate are authoritative.
 
 ## Continuous integration
 
@@ -195,7 +196,7 @@ In the latest verified Debug run, all **71 tests passed** and the selected base-
 2. builds the solution for x64 Release;
 3. runs the unit-test executable;
 4. runs a benchmark smoke workload with one construction run and 32 lookup iterations;
-5. rebuilds and runs the instrumented Debug coverage executable with the shared 71-test suite;
+5. rebuilds and runs the instrumented Debug coverage executable with the shared 72-test suite;
 6. enforces the configured coverage thresholds; and
 7. uploads the coverage XML as the `geometric-hash-table-coverage` artifact.
 
@@ -203,7 +204,7 @@ In the latest verified Debug run, all **71 tests passed** and the selected base-
 
 - Only ASCII STL files are supported; binary STL input is not handled.
 - Construction scans for `outer loop` and reads the next three lines as vertex records; unrelated text outside those records is ignored.
-- `GetVertex()` checks the `vertex` prefix but does not validate complete or successful parsing of all three numbers. Use well-formed input.
+- `GetVertex()` checks the `vertex` prefix and throws `std::runtime_error` when a coordinate conversion fails, but it does not require each conversion to consume the full token. Use well-formed input.
 - Only the first triangle placed in a bucket is retained; collisions can make otherwise valid triangles unavailable for lookup.
 - `HashTable::Lookup()` hashes to a single bucket and compares against the stored triangle with strict `1e-6` per-coordinate equality.
 - Quantization and equality are distinct operations. Even a coordinate difference smaller than the equality tolerance can cross a quantization boundary and produce a different lookup bucket.

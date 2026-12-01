@@ -79,6 +79,17 @@ TEST(Point3Tests, LexicographicOrdering) {
 	EXPECT_FALSE(origin < origin);
 }
 
+TEST(Point3Tests, OrderingTreatsSubToleranceCoordinatesAsTies) {
+	const Point3 higherXLowerY{ 1.0 + detail::EPSILON / 2.0, 1.0, 3.0 };
+	const Point3 lowerXHigherY{ 1.0, 2.0, 3.0 };
+	EXPECT_LT(higherXLowerY, lowerXHigherY);
+	EXPECT_FALSE(lowerXHigherY < higherXLowerY);
+
+	const Point3 lowerX{ 0.0, 2.0, 3.0 };
+	const Point3 boundaryHigherX{ detail::EPSILON, 1.0, 3.0 };
+	EXPECT_LT(lowerX, boundaryHigherX);
+}
+
 TEST(TriangleTests, ConstructorNormalizesAndDefaultIsOrigin) {
 	Triangle normalized = BuildTriangle(3.0, 3.0, 3.0, 1.0, 1.0, 1.0, 2.0, 2.0, 2.0);
 	const Point3 first{ 1.0, 1.0, 1.0 };
@@ -468,30 +479,24 @@ TEST(TriangleTests, NormalizationPreservesDuplicateVertices) {
 	EXPECT_EQ(triangle[2], distinct);
 }
 
-TEST(VertexParsingTests, ParsesNumericPrefixesBeforeIncompleteExponents) {
+TEST(VertexParsingTests, RejectsIncompleteScientificNotationBeforeFinalCoordinate) {
 	Point3 point;
-	GetVertex("vertex 1e 0 0", point);
-	EXPECT_EQ(point, (Point3{ 1.0, 0.0, 0.0 }));
+	EXPECT_THROW(GetVertex("vertex 1e 0 0", point), std::runtime_error);
 
 	point = Point3{};
-	GetVertex("vertex 1 2e 0", point);
-	EXPECT_EQ(point, (Point3{ 1.0, 2.0, 0.0 }));
+	EXPECT_THROW(GetVertex("vertex 1 2e 0", point), std::runtime_error);
 }
 
-TEST(VertexParsingTests, MalformedCoordinatesRetainDefaultValues) {
+TEST(VertexParsingTests, MalformedNumericCoordinatesThrow) {
 	Point3 point;
-	GetVertex("vertex 1 invalid 0", point);
-	EXPECT_EQ(point, (Point3{ 1.0, 0.0, 0.0 }));
-
-	point = Point3{};
-	GetVertex("vertex 1 2 invalid", point);
-	EXPECT_EQ(point, (Point3{ 1.0, 2.0, 0.0 }));
+	EXPECT_THROW(GetVertex("vertex invalid 0 0", point), std::runtime_error);
+	EXPECT_THROW(GetVertex("vertex 1 invalid 0", point), std::runtime_error);
+	EXPECT_THROW(GetVertex("vertex 1 2 invalid", point), std::runtime_error);
 }
 
-TEST(VertexParsingTests, MissingZCoordinateRetainsItsDefaultValue) {
+TEST(VertexParsingTests, MissingZCoordinateThrows) {
 	Point3 point;
-	GetVertex("vertex 1 2 ", point);
-	EXPECT_EQ(point, (Point3{ 1.0, 2.0, 0.0 }));
+	EXPECT_THROW(GetVertex("vertex 1 2 ", point), std::runtime_error);
 }
 
 TEST(HashTests, QuantizesZeroAndNegativeHalfToleranceDeterministically) {
@@ -614,18 +619,15 @@ TEST(HashTableTests, WavyFixtureReturnsFalseForAbsentTriangle) {
 	EXPECT_FALSE(table.Lookup(missing));
 }
 
-TEST(VertexParsingTests, OutOfRangeCoordinatesParseAsInfinity) {
+TEST(VertexParsingTests, OutOfRangeCoordinatesThrow) {
 	Point3 point;
-	GetVertex("vertex 1e9999 0 0", point);
-	EXPECT_EQ(point.x, std::numeric_limits<double>::infinity());
+	EXPECT_THROW(GetVertex("vertex 1e9999 0 0", point), std::runtime_error);
 
 	point = Point3{};
-	GetVertex("vertex 0 1e9999 0", point);
-	EXPECT_EQ(point.y, std::numeric_limits<double>::infinity());
+	EXPECT_THROW(GetVertex("vertex 0 1e9999 0", point), std::runtime_error);
 
 	point = Point3{};
-	GetVertex("vertex 0 0 1e9999", point);
-	EXPECT_EQ(point.z, std::numeric_limits<double>::infinity());
+	EXPECT_THROW(GetVertex("vertex 0 0 1e9999", point), std::runtime_error);
 }
 
 TEST(VertexParsingTests, ParsesVerySmallFiniteCoordinates) {
@@ -790,8 +792,11 @@ TEST(TriangleTests, GetNormalizedTriangleProducesDeterministicLexicographicVerti
 	EXPECT_EQ(normalized[2], (Point3{ 3.0, -1.0, 2.0 }));
 }
 
-TEST(VertexParsingTests, IgnoresTrailingTokensAfterThirdCoordinate) {
+TEST(VertexParsingTests, AcceptsNumericPrefixAndIgnoresTrailingTokensAfterThirdCoordinate) {
 	Point3 point;
+	EXPECT_NO_THROW(GetVertex("vertex 1 2 3e", point));
+	EXPECT_EQ(point, (Point3{ 1.0, 2.0, 3.0 }));
+
 	EXPECT_NO_THROW(GetVertex("vertex 1 2 3 trailing", point));
 	EXPECT_EQ(point, (Point3{ 1.0, 2.0, 3.0 }));
 }

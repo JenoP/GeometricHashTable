@@ -699,6 +699,25 @@ void RunToleranceAndNormalizationBenchmarks(std::size_t iterations)
 		<< 1'000'000'000.0 / toleranceNs << " hashes/sec"
 		<< " checksum=" << toleranceChecksum << '\n';
 
+	const Point3 higherXLowerY{ 1.0 + detail::EPSILON / 2.0, 1.0, 3.0 };
+	const Point3 lowerXHigherY{ 1.0, 2.0, 3.0 };
+	std::uint64_t orderingChecksum = 0;
+	const auto orderingStart = Clock::now();
+	for (std::size_t index = 0; index < iterations; ++index)
+		orderingChecksum += higherXLowerY < lowerXHigherY ? 1u : 0u;
+	const auto orderingEnd = Clock::now();
+	const double orderingNs = std::chrono::duration_cast<Duration>(
+		orderingEnd - orderingStart).count() / static_cast<double>(iterations);
+	if (orderingChecksum != iterations)
+		throw std::runtime_error("Tolerance-aware point ordering benchmark result mismatch.");
+
+	std::cout << std::left << std::setw(34) << "Point3-tolerance-ordering"
+		<< std::right << std::fixed << std::setprecision(3)
+		<< " time=" << orderingNs << " ns/op"
+		<< " throughput=" << std::setprecision(2)
+		<< 1'000'000'000.0 / orderingNs << " comparisons/sec"
+		<< " checksum=" << orderingChecksum << '\n';
+
 	std::uint64_t normalizationChecksum = 0;
 	const auto normalizationStart = Clock::now();
 	for (std::size_t index = 0; index < iterations; ++index)
