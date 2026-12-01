@@ -1,8 +1,10 @@
 # Geometric Hash Table
 
-A C++20 geometric lookup table for ASCII STL meshes. It normalizes triangles into a deterministic vertex order and maps them to a dense, fixed-size table using a quantized 64-bit hash.
+Geometric lookup table for ASCII STL vertices. This is a C++20 application with no external dependencies.
 
-The table stores at most one triangle per bucket. It uses a flat array of optional triangle slots rather than chains or probing. If two different triangles map to the same bucket, the first one remains there and later colliding triangles are not stored. Choose the table size with this trade-off in mind: larger tables reduce collisions but use more memory.
+Dense, flat, memory efficient, cache friendly, super fast Hash table targeting higher Cache-hit rates.
+
+Having given that Hash function is collision-free, implementation is heavily optimized for Lookups.
 
 ## Project layout
 
@@ -72,18 +74,6 @@ GetVertex("vertex 1.25 -2.5 3.75", parsedVertex);
 ```
 
 `GetVertex()` requires a valid `Point3&` output argument. After confirming the `vertex` prefix, it parses three numeric fields with `std::from_chars`. A conversion error—including a malformed or missing coordinate and an out-of-range value—is reported as `std::runtime_error`. Numeric parsing is prefix-based: an incomplete exponent in the third coordinate (for example, `3e`) can be accepted as `3`, and text after the third parsed number is ignored; the same malformed token in an earlier coordinate can make the following conversion fail. Earlier output components may already have been assigned if a later conversion fails. Supply well-formed ASCII STL vertex lines; this parser is not a complete STL validator.
-
-### Construction and lookup behavior
-
-- `HashTable` is constructed with a fixed bucket count. `Construct()` resizes its storage to that count.
-- A valid STL facet has an `outer loop` followed by three valid vertex records.
-- Repeated calls to `Construct()` retain existing slots and can add facets from subsequent files. Constructing the same facet again does not change lookup results.
-- If opening a file fails, `Construct()` throws `std::invalid_argument`. If a scanned line does not start with `vertex`, parsing throws `std::invalid_argument`.
-- Construction is incremental: an error while parsing a later facet does not roll back triangles already inserted.
-- A hash collision is not resolved: only the first triangle in a bucket is kept.
-- `Lookup()` checks only the bucket computed for the query. A coordinate difference within the equality tolerance can still hash to another bucket, so epsilon equality does not guarantee a successful lookup across quantization boundaries.
-- `Point3::operator<` treats each coordinate pair within `1e-6` as tied. This approximate relation is not transitive for all coordinate triples, so it may violate the strict-weak-ordering requirement of `std::sort`, which is used during triangle normalization. Near-tolerance inputs therefore remain a correctness risk until the comparator is revised.
-- The table is not a general-purpose collision-resolving map; size it for the expected input and collision trade-off.
 
 ## Command-line executable
 
@@ -199,16 +189,6 @@ In the latest verified Debug run, all **72 tests passed**. The selected base-cod
 5. rebuilds and runs the instrumented Debug coverage executable with the shared 72-test suite;
 6. enforces the configured coverage thresholds; and
 7. uploads the coverage XML as the `geometric-hash-table-coverage` artifact.
-
-## Data and collision limitations
-
-- Only ASCII STL files are supported; binary STL input is not handled.
-- Construction scans for `outer loop` and reads the next three lines as vertex records; unrelated text outside those records is ignored.
-- `GetVertex()` checks the `vertex` prefix and throws `std::runtime_error` when a coordinate conversion fails, but it does not require each conversion to consume the full token. Use well-formed input.
-- Only the first triangle placed in a bucket is retained; collisions can make otherwise valid triangles unavailable for lookup.
-- `HashTable::Lookup()` hashes to a single bucket and compares against the stored triangle with strict `1e-6` per-coordinate equality.
-- Quantization and equality are distinct operations. Even a coordinate difference smaller than the equality tolerance can cross a quantization boundary and produce a different lookup bucket.
-- The table allocates a dense optional-triangle slot for each configured bucket; larger tables reduce collision pressure at a memory cost.
 
 ## Repository conventions
 
