@@ -139,11 +139,15 @@
     </Manifest>
   </ItemDefinitionGroup>
   <ItemGroup>
-    <ClCompile Include="..\GeometricHashTable\HashTable.cpp" />
     <ClCompile Include="HashTable.GoogleTests.cpp" />
   </ItemGroup>
   <Import Project="..\packages\Microsoft.googletest.v140.windesktop.msvcstl.static.rt-dyn.1.8.1.8\build\native\Microsoft.googletest.v140.windesktop.msvcstl.static.rt-dyn.targets" />
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <ImportGroup Label="ExtensionTargets">
   </ImportGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\GeometricHashTable\GeometricHashTable.vcxproj">
+      <Project>{3886fbf3-e8ca-401a-bd60-0b21f0c87101}</Project>
+    </ProjectReference>
+  </ItemGroup>
 </Project>

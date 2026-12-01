@@ -79,7 +79,7 @@ int main(int argc, char* argv[])
 		}
 
 		const std::string& stlFileStr = argv[1];
-		
+
 		if (!AreValidInputArgs(stlFileStr))
 		{
 			PrintUsage();
@@ -121,4 +121,3 @@ int main(int argc, char* argv[])
 
 	return EXIT_FAILURE;
 }
-
