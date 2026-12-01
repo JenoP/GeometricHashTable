@@ -314,15 +314,15 @@ TEST(HashTableTests, SupportsNegativeCoordinatesAndDegenerateTriangles) {
 	EXPECT_TRUE(table.Lookup(BuildTriangle(0, 0, 0, 0, 0, 0, 0, 0, 0)));
 }
 
-//TEST(HashTableTests, LoadsKnownTriangleAndCRLFFromWavyFixture) {
-//	HashTable table(1'000'000);
-//	table.Construct(WavySurfacePath().string());
-//
-//	Triangle known = BuildTriangle(0, 0, 0, 1, 0, 0.6661729, 1, 1, 0.6646931);
-//	Triangle missing = BuildTriangle(9, 9, 9, 9, 9, 9.1, 9, 9.1, 9);
-//	EXPECT_TRUE(table.Lookup(known));
-//	EXPECT_FALSE(table.Lookup(missing));
-//}
+TEST(HashTableTests, LoadsKnownTriangleAndCRLFFromWavyFixture) {
+	HashTable table(1'000'000);
+	table.Construct(WavySurfacePath().string());
+
+	Triangle known = BuildTriangle(0, 0, 0, 1, 0, 0.6661729, 1, 1, 0.6646931);
+	Triangle missing = BuildTriangle(9, 9, 9, 9, 9, 9.1, 9, 9.1, 9);
+	EXPECT_TRUE(table.Lookup(known));
+	EXPECT_FALSE(table.Lookup(missing));
+}
 
 TEST(HashTests, SixPermutationsRemainStableAcrossCoordinateGrid) {
 	for (int x = -3; x <= 3; ++x) {
@@ -602,22 +602,22 @@ TEST(HashTableTests, DefaultTriangleIsRejectedInEmptyTable) {
 	EXPECT_FALSE(table.Lookup(defaultTriangle));
 }
 
-//TEST(HashTableTests, WavyFixtureLookupIgnoresVertexOrder) {
-//	HashTable table(1'000'000);
-//	table.Construct(WavySurfacePath().string());
-//	const Triangle reordered = BuildTriangle(
-//		1.0, 1.0, 0.6646931,
-//		0.0, 0.0, 0.0,
-//		1.0, 0.0, 0.6661729);
-//	EXPECT_TRUE(table.Lookup(reordered));
-//}
+TEST(HashTableTests, WavyFixtureLookupIgnoresVertexOrder) {
+	HashTable table(1'000'000);
+	table.Construct(WavySurfacePath().string());
+	const Triangle reordered = BuildTriangle(
+		1.0, 1.0, 0.6646931,
+		0.0, 0.0, 0.0,
+		1.0, 0.0, 0.6661729);
+	EXPECT_TRUE(table.Lookup(reordered));
+}
 
-//TEST(HashTableTests, WavyFixtureReturnsFalseForAbsentTriangle) {
-//	HashTable table(1'000'000);
-//	table.Construct(WavySurfacePath().string());
-//	const Triangle missing = BuildTriangle(9, 9, 9, 9, 9, 9.1, 9, 9.1, 9);
-//	EXPECT_FALSE(table.Lookup(missing));
-//}
+TEST(HashTableTests, WavyFixtureReturnsFalseForAbsentTriangle) {
+	HashTable table(1'000'000);
+	table.Construct(WavySurfacePath().string());
+	const Triangle missing = BuildTriangle(9, 9, 9, 9, 9, 9.1, 9, 9.1, 9);
+	EXPECT_FALSE(table.Lookup(missing));
+}
 
 TEST(VertexParsingTests, OutOfRangeCoordinatesThrow) {
 	Point3 point;
