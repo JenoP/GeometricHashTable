@@ -29,11 +29,11 @@ static inline void PrintUsage()
 
 static Triangle GetTriangle(const std::string_view& triangleStr)
 {
-	Triangle triangle;
-
-	detail::from_chars_result res;
+	detail::ParseResult res;
 	const auto& start = res.ptr;
 	const auto end = triangleStr.data() + triangleStr.size();
+
+	Triangle triangle;
 
 	res = std::from_chars(triangleStr.data() + 2 * BRACE_LEN, end, triangle[0].x);
 

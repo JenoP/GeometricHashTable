@@ -17,12 +17,12 @@ namespace detail
 		return std::abs(a - b) < detail::EPSILON;
 	}
 
-	struct from_chars_result : public std::from_chars_result
+	struct ParseResult : public std::from_chars_result
 	{
 		using Base = std::from_chars_result;
 		using Base::Base;
 
-		from_chars_result(const std::from_chars_result& res)
+		ParseResult(const std::from_chars_result& res)
 			: Base(res)
 		{
 			if (res.ec != std::errc())
@@ -100,7 +100,7 @@ inline void GetVertex(const std::string_view& vertexStr, Point3& vertex)
 
 	const auto end = vertexStr.data() + vertexStr.size();
 
-	from_chars_result res = std::from_chars(vertexStr.data() + VERTEX_LEN + WHITESPACE_LEN,
+	ParseResult res = std::from_chars(vertexStr.data() + VERTEX_LEN + WHITESPACE_LEN,
 		end, vertex.x);
 
 	for (auto* val : { &vertex.y, &vertex.z })

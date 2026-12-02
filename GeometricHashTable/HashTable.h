@@ -17,11 +17,6 @@ public:
 	void Construct(const std::string& stlFileStr);
 	bool Lookup(const Triangle& triangle) const;
 
-	HashTable(const HashTable&) = delete;
-	HashTable(HashTable&&) = delete;
-	HashTable& operator=(const HashTable&) = delete;
-	HashTable& operator=(HashTable&&) = delete;
-
 private:
 	void _Initialize(const std::string& stlFileStr, std::ifstream& stlFileStream);
 
@@ -31,4 +26,10 @@ private:
 	uint32_t m_maxEntries = 0;
 
 	std::vector<std::optional<Triangle>> m_Triangles;
+
+public:
+	HashTable(const HashTable&) = delete;
+	HashTable(HashTable&&) = delete;
+	HashTable& operator=(const HashTable&) = delete;
+	HashTable& operator=(HashTable&&) = delete;
 };
