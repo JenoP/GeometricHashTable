@@ -75,14 +75,14 @@ std::filesystem::path WavySurfacePath() {
 
 } // namespace
 
-TEST(Point3Tests, DefaultAndToleranceEquality) {
+TEST(Point3Tests, DefaultAndQuantizedCellEquality) {
 	const Point3 origin;
 	const Point3 zero{ 0.0, 0.0, 0.0 };
-	const Point3 nearby{ detail::EPSILON / 2.0, 0.0, 0.0 };
-	const Point3 boundary{ detail::EPSILON, 0.0, 0.0 };
+	const Point3 nearby{ detail::EPSILON * 0.4, 0.0, 0.0 };
+	const Point3 adjacentCell{ detail::EPSILON * 0.6, 0.0, 0.0 };
 	EXPECT_EQ(origin, zero);
 	EXPECT_TRUE(origin == nearby);
-	EXPECT_FALSE(origin == boundary);
+	EXPECT_FALSE(origin == adjacentCell);
 }
 
 TEST(Point3Tests, LexicographicOrdering) {
@@ -96,15 +96,15 @@ TEST(Point3Tests, LexicographicOrdering) {
 	EXPECT_FALSE(origin < origin);
 }
 
-TEST(Point3Tests, OrderingTreatsSubToleranceCoordinatesAsTies) {
-	const Point3 higherXLowerY{ 1.0 + detail::EPSILON / 2.0, 1.0, 3.0 };
+TEST(Point3Tests, OrderingTreatsCoordinatesInSameQuantizedCellAsTies) {
+	const Point3 higherXLowerY{ 1.0 + detail::EPSILON * 0.25, 1.0, 3.0 };
 	const Point3 lowerXHigherY{ 1.0, 2.0, 3.0 };
 	EXPECT_LT(higherXLowerY, lowerXHigherY);
 	EXPECT_FALSE(lowerXHigherY < higherXLowerY);
 
 	const Point3 lowerX{ 0.0, 2.0, 3.0 };
-	const Point3 boundaryHigherX{ detail::EPSILON, 1.0, 3.0 };
-	EXPECT_LT(lowerX, boundaryHigherX);
+	const Point3 nextCellHigherX{ detail::EPSILON, 1.0, 3.0 };
+	EXPECT_LT(lowerX, nextCellHigherX);
 }
 
 TEST(TriangleTests, ConstructorNormalizesAndDefaultIsOrigin) {
@@ -431,28 +431,38 @@ TEST(Point3Tests, EqualityRejectsEachCoordinateMismatch) {
 	EXPECT_FALSE(point == zMismatch);
 }
 
-TEST(Point3Tests, EqualityIsSymmetricAtToleranceBoundary) {
+TEST(Point3Tests, EqualityIsSymmetricWithinAndAcrossQuantizedCells) {
 	const Point3 point{ 1.0, 2.0, 3.0 };
-	const Point3 nearby{ 1.0, 2.0, 3.0 + detail::EPSILON / 2.0 };
-	const Point3 outside{ 1.0, 2.0, 3.0 + detail::EPSILON * 2.0 };
-	EXPECT_TRUE(point == nearby);
-	EXPECT_TRUE(nearby == point);
-	EXPECT_FALSE(point == outside);
-	EXPECT_FALSE(outside == point);
+	const Point3 sameCell{ 1.0, 2.0, 3.0 + detail::EPSILON * 0.25 };
+	const Point3 adjacentCell{ 1.0, 2.0, 3.0 + detail::EPSILON * 0.75 };
+	EXPECT_TRUE(point == sameCell);
+	EXPECT_TRUE(sameCell == point);
+	EXPECT_FALSE(point == adjacentCell);
+	EXPECT_FALSE(adjacentCell == point);
 }
 
-TEST(Point3Tests, ToleranceBoundaryIsStrictForBothSignsOnEveryAxis) {
+TEST(Point3Tests, QuantizedCellBoundariesAreConsistentAcrossAxesAndSigns) {
 	const Point3 origin;
-	const std::array<Point3, 6> boundaryPoints = {{
-		{ detail::EPSILON, 0.0, 0.0 },
-		{ -detail::EPSILON, 0.0, 0.0 },
-		{ 0.0, detail::EPSILON, 0.0 },
-		{ 0.0, -detail::EPSILON, 0.0 },
-		{ 0.0, 0.0, detail::EPSILON },
-		{ 0.0, 0.0, -detail::EPSILON }
+	const std::array<Point3, 6> sameCellPoints = {{
+		{ detail::EPSILON * 0.49, 0.0, 0.0 },
+		{ -detail::EPSILON * 0.49, 0.0, 0.0 },
+		{ 0.0, detail::EPSILON * 0.49, 0.0 },
+		{ 0.0, -detail::EPSILON * 0.49, 0.0 },
+		{ 0.0, 0.0, detail::EPSILON * 0.49 },
+		{ 0.0, 0.0, -detail::EPSILON * 0.49 }
 	}};
-	for (const Point3& point : boundaryPoints)
-		EXPECT_FALSE(origin == point);
+	const std::array<Point3, 6> adjacentCellPoints = {{
+		{ detail::EPSILON * 0.51, 0.0, 0.0 },
+		{ -detail::EPSILON * 0.51, 0.0, 0.0 },
+		{ 0.0, detail::EPSILON * 0.51, 0.0 },
+		{ 0.0, -detail::EPSILON * 0.51, 0.0 },
+		{ 0.0, 0.0, detail::EPSILON * 0.51 },
+		{ 0.0, 0.0, -detail::EPSILON * 0.51 }
+	}};
+	for (const Point3& point : sameCellPoints)
+		EXPECT_EQ(origin, point);
+	for (const Point3& point : adjacentCellPoints)
+		EXPECT_NE(origin, point);
 }
 
 TEST(Point3Tests, OrderingUsesXThenYThenZ) {
@@ -664,6 +674,21 @@ TEST(HashTests, NearbyCoordinatesInSameQuantizationCellHashIdentically) {
 	EXPECT_EQ(hashPoint(original, detail::EPSILON), hashPoint(nearby, detail::EPSILON));
 }
 
+TEST(HashTests, PointAndTriangleEqualityAgreeWithDefaultHashQuantization) {
+	const Point3 first{ 1.0000001, -2.0000001, 3.0000001 };
+	const Point3 sameCell{ 1.0000004, -2.0000004, 3.0000004 };
+	const Point3 adjacentCell{ 1.0000006, -2.0000006, 3.0000006 };
+	EXPECT_EQ(first, sameCell);
+	EXPECT_EQ(hashPoint(first, detail::EPSILON), hashPoint(sameCell, detail::EPSILON));
+	EXPECT_NE(first, adjacentCell);
+
+	const Triangle firstTriangle{ first, Point3{ 4.0, 0.0, 0.0 }, Point3{ 0.0, 5.0, 0.0 } };
+	const Triangle sameCellTriangle{ sameCell, Point3{ 4.0, 0.0, 0.0 }, Point3{ 0.0, 5.0, 0.0 } };
+	EXPECT_EQ(firstTriangle, sameCellTriangle);
+	EXPECT_EQ(hashTriangle(firstTriangle[0], firstTriangle[1], firstTriangle[2]),
+		hashTriangle(sameCellTriangle[0], sameCellTriangle[1], sameCellTriangle[2]));
+}
+
 TEST(HashTests, TriangleHashIsBoundedForSeveralTableSizes) {
 	const Point3 a{ -13.75, 0.125, 22.5 };
 	const Point3 b{ 4.5, -7.25, 8.0 };
@@ -739,7 +764,21 @@ TEST(HashTableTests, ReconstructingSameFacetIsIdempotentForLookup) {
 	EXPECT_TRUE(table.Lookup(triangle));
 }
 
-TEST(HashTableTests, WithinToleranceLookupWorksForEachVertexCoordinate) {
+TEST(HashTableTests, LookupUsesQuantizedEqualityAcrossCellBoundaries) {
+	TemporaryStlFile file(
+		"solid quantized_cells\n"
+		" outer loop\n  vertex 0 0 0\n  vertex 0 1 0\n  vertex 1.0000001 0 0\n endloop\n"
+		"endsolid quantized_cells\n");
+	HashTable table(1'000'000);
+	table.Construct(file.path().string());
+
+	const Triangle sameCell = BuildTriangle(0, 0, 0, 0, 1, 0, 1.0000004, 0, 0);
+	const Triangle adjacentCell = BuildTriangle(0, 0, 0, 0, 1, 0, 1.0000006, 0, 0);
+	EXPECT_TRUE(table.Lookup(sameCell));
+	EXPECT_FALSE(table.Lookup(adjacentCell));
+}
+
+TEST(HashTableTests, WithinQuantizedCellLookupWorksForEachVertexCoordinate) {
 	TemporaryStlFile file(
 		"solid tolerance_axes\n"
 		" outer loop\n  vertex 0 0 0\n  vertex 0 1 0\n  vertex 1 0 0\n endloop\n"

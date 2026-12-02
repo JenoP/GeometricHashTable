@@ -114,8 +114,19 @@ foreach ($module in @($coverageReport.results.modules.module)) {
 					$function.GetAttribute("name"), $function.GetAttribute("type_name"), `
 					$function.GetAttribute("namespace"), ($sourceRanges -join ",")
 				if (-not $seenFunctions.ContainsKey($functionKey)) {
+					$seenFunctions[$functionKey] = $sourceFunctions.Count
 					$sourceFunctions += $function
-					$seenFunctions[$functionKey] = $true
+				}
+				else {
+					$existingFunction = $sourceFunctions[$seenFunctions[$functionKey]]
+					$candidateLinesCovered = [long]$function.GetAttribute("lines_covered")
+					$existingLinesCovered = [long]$existingFunction.GetAttribute("lines_covered")
+					$candidateBlocksCovered = [long]$function.GetAttribute("blocks_covered")
+					$existingBlocksCovered = [long]$existingFunction.GetAttribute("blocks_covered")
+					if ($candidateLinesCovered -gt $existingLinesCovered -or `
+						($candidateLinesCovered -eq $existingLinesCovered -and $candidateBlocksCovered -gt $existingBlocksCovered)) {
+						$sourceFunctions[$seenFunctions[$functionKey]] = $function
+					}
 				}
 			}
 		}

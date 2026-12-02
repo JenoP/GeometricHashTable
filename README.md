@@ -1,35 +1,42 @@
 # Geometric Hash Table
 
-Geometric lookup table for ASCII STL vertices. This is a C++20 application with no external dependencies.
+A C++20 utility for loading triangles from ASCII STL files into a compact, direct-mapped lookup table. It combines coordinate quantization with an order-independent triangle hash to support fast membership checks.
 
-Dense, flat, memory efficient, cache friendly, super fast Hash table targeting higher Cache-hit rates.
-
-Having given that Hash function is collision-free, implementation is heavily optimized for Lookups.
+The hash is **not collision-free**. Each triangle maps to one slot, and a slot already occupied by a different triangle is not probed or expanded; the later triangle cannot be retrieved from the table. A larger table can reduce collisions, but cannot eliminate them.
 
 ## Project layout
 
 | Project | Role |
 |---|---|
-| `GeometricHashTable` | Application project containing the STL construction, hashing, lookup implementation, and command-line executable |
+| `GeometricHashTable` | Static library containing STL construction, hashing, point/triangle types, and lookup |
+| `GeometricHashTable.Console` | Command-line application for querying an STL file |
 | `GeometricHashTable.Tests` | GoogleTest suite for parsing, hashing, normalization, reconstruction, collision, and lookup behavior |
 | `GeometricHashTable.Benchmarks` | Release-oriented construction, lookup, initialization, hash, and distribution benchmarks |
-| `GeometricHashTable.Coverage` | Instrumented test executable for Microsoft Visual Studio Code Coverage |
+| `GeometricHashTable.Coverage` | Instrumented executable that runs the shared GoogleTest source under Microsoft Code Coverage |
 
 ## How it works
 
 1. **Read ASCII STL:** `HashTable::Construct()` scans for lines beginning with `outer loop` and reads the following three lines as vertex records. Binary STL is not supported.
 2. **Parse coordinates:** `GetVertex()` fills a caller-provided `Point3&`. It requires the `vertex` prefix, then uses `std::from_chars` to read three coordinates; conversion errors throw `std::runtime_error`.
-3. **Normalize:** The `Triangle` point constructor and `GetNormalizedTriangle()` sort vertices by X, then Y, then Z, treating coordinate differences below `1e-6` as ties. This aims to make construction and lookups independent of vertex order when using the normal `Triangle` constructor; see the ordering caveat below.
-4. **Hash:** Coordinates are quantized with `std::llround(coordinate / tolerance)`, then mixed with `mix64()`. By default, triangle vertex hashes are sorted before combining, so the hash is order-independent.
-5. **Store:** `_ConstructTriangle()` stores a triangle in its computed slot only if that slot is empty.
-6. **Lookup:** `Lookup()` hashes the query to one slot and compares its triangle using `Point3`'s strict per-coordinate absolute tolerance of `1e-6`.
+3. **Normalize:** The `Triangle` point constructor and `GetNormalizedTriangle()` sort vertices lexicographically. For each coordinate, values that round to the same `1e-6` grid integer are treated as ties.
+4. **Hash:** Coordinates are converted to grid integers with `std::llround(coordinate / tolerance)`, then mixed with `mix64()`. By default, triangle vertex hashes are sorted before combining, so the hash is independent of vertex order.
+5. **Store:** `_ConstructTriangle()` stores a triangle in its computed slot only if that slot is empty. There is no collision chain or probing.
+6. **Lookup:** `Lookup()` hashes the query to one slot and compares the stored triangle using the same grid-cell equality as `Point3`.
+
+### Quantization and equality
+
+`Point3` equality is **same quantized cell**, not “absolute difference is less than epsilon.” Each coordinate is rounded with `std::llround(value / 1e-6)`; points are equal only when all three rounded integers match. Hashing uses the same quantization by default, so points considered equal by the normal `HashTable` path produce matching point hashes and triangle bucket indexes.
+
+This rule is transitive and keeps equality aligned with hashing, but it has a boundary trade-off: two very close values can be unequal if they lie on opposite sides of a rounding boundary. Conversely, values in one cell can differ by nearly `1e-6`. Half-cell ties follow `std::llround` rounding (away from zero). Direct callers of `hashPoint` or `hashTriangle` that pass a custom tolerance should not assume it matches `Point3` equality; the table uses the default `1e-6`, matching `detail::EPSILON`.
+
+Quantization requires finite coordinates whose scaled values fit the range of `long long`. `GetVertex()` parses numeric fields but does not currently enforce that range or reject non-finite values, so callers should validate STL coordinates before loading them.
 
 Primary source files:
 
-- `GeometricHashTable/Triangle.h` - points, triangle ordering and STL vertex parsing
+- `GeometricHashTable/Triangle.h` - points, quantized equality/order and STL vertex parsing
 - `GeometricHashTable/Hash.h` - quantization, mixing and bucket reduction
 - `GeometricHashTable/HashTable.h/.cpp` - STL construction and direct bucket lookup
-- `GeometricHashTable/main.cpp` - command-line interface
+- `GeometricHashTable.Console/main.cpp` - command-line interface
 
 ## Requirements
 
@@ -50,7 +57,7 @@ nuget restore packages.config -PackagesDirectory packages
 msbuild GeometricHashTable.slnx /m /p:Configuration=Release /p:Platform=x64
 ```
 
-All four Visual Studio projects are configured for Win32 and x64. The commands below use x64 and Release because those outputs are selected by the workflow and test runners.
+The repository contains five Visual Studio projects. The workflow builds x64 Release; Debug x64 is used for coverage collection.
 
 ## C++ API
 
@@ -99,19 +106,21 @@ Run the GoogleTest executable directly:
 .\x64\Release\GeometricHashTable.Tests.exe
 ```
 
-The GoogleTest suite contains 72 tests across point, triangle, parser, hash, and hash-table behavior. The coverage executable builds this same test source, so coverage collection runs the same suite rather than a separate set of tests.
+The GoogleTest suite contains 74 tests across point, triangle, parser, hash, and hash-table behavior. The coverage executable builds this same test source, so coverage collection runs the same suite rather than a separate set of tests.
 
 The tests cover, among other cases:
 
 - positive, negative, scientific, CRLF, whitespace-formatted, and very small finite coordinates
 - parser prefix validation and the current behavior for malformed, missing, out-of-range, incomplete-exponent, trailing, and non-finite coordinate input
 - `GetVertex()` conversion errors for malformed, missing, and out-of-range coordinates, plus accepted numeric prefixes and ignored trailing tokens
-- point equality and lexicographic ordering
-- NaN-characterized behavior and negative-zero quantization
+- point equality and lexicographic ordering by quantization cell
+- matching point/triangle equality and default-hash results, including same-cell and adjacent-cell boundary cases
+- NaN-characterized parsing/comparison behavior and negative-zero quantization
 - every triangle vertex permutation
 - winding-sensitive and winding-independent hash variants
 - custom tolerances and table-size bounds
 - empty, degenerate, duplicate, and colliding facets
+- same-cell and adjacent-cell hash-table lookups, including coordinates differing by less than `1e-6` but quantizing differently
 - repeated and failed reconstruction
 - known and missing triangles in the included 100,000-facet STL fixture
 
@@ -145,12 +154,12 @@ Measured groups include:
 
 - construction at 250k, 1m, and 4m buckets
 - serial, parallel, and bulk slot initialization
-- exact, reordered, within-tolerance successful, missing, near-tolerance, mixed, randomized, and collision lookup workloads
+- exact, reordered, same-quantized-cell hit, adjacent-cell miss, missing, mixed, randomized, and collision lookup workloads
 - order-independent and winding-sensitive triangle hashes, plus point, quantization, mixer, and reference-based `GetVertex()` microbenchmarks
 - hash distribution across 4096 buckets
-- tolerance-aware point ordering and triangle-normalization microbenchmarks
+- quantized-cell point ordering and triangle-normalization microbenchmarks
 
-Lookup workloads validate expected results with checksums and fail the executable on a mismatch. Benchmark timings are observations, not asserted performance thresholds; run Release builds on a representative, otherwise-idle machine when comparing results.
+Lookup workloads validate expected results with checksums and fail the executable on a mismatch. The same-cell and adjacent-cell cases specifically guard the equality/hash contract. This executable is a benchmark smoke/correctness harness, not a separate unit-test project. Benchmark timings are observations, not asserted performance thresholds; run Release builds on a representative, otherwise-idle machine when comparing results.
 
 ## Code coverage
 
@@ -159,6 +168,8 @@ Collect Microsoft Visual Studio Code Coverage from an unoptimized Debug build:
 ```powershell
 .\Run-Coverage.ps1
 ```
+
+Release coverage runs also disable compiler and whole-program optimization in the dedicated coverage project so the report retains source mappings for the base-code files. This is intentionally not an optimized production Release build.
 
 By default, the report is written to `coverage.xml`. The script also verifies:
 
@@ -176,7 +187,7 @@ The thresholds are configurable:
   -MinimumSourceBlockCoverage 90
 ```
 
-In the latest verified Debug run, all **72 tests passed**. The selected base-code sources reached **97.27% line coverage** and **98.07% block coverage** (Hash: 100.00% / 100.00%; Triangle: 94.59% / 96.20%; HashTable: 97.14% / 98.80%). These figures are environment-dependent; the generated XML report and script gate are authoritative.
+The coverage executable compiles the shared GoogleTest source and `HashTable.cpp` directly, ensuring the production implementation is included in the collected report. The gate reports only the selected base-code files (`Hash.h`, `Triangle.h`, and `HashTable.cpp`); test harness and benchmark code are not the coverage target. In the latest verified local Debug run, all **74 tests passed** and selected base code measured **96.84% line coverage** and **97.95% block coverage** (Hash: 100.00% / 100.00%; Triangle: 94.59% / 96.25%; HashTable: 97.14% / 98.80%). These figures depend on compiler and instrumentation details; the generated XML report and script gate are authoritative.
 
 ## Continuous integration
 
@@ -186,7 +197,7 @@ In the latest verified Debug run, all **72 tests passed**. The selected base-cod
 2. builds the solution for x64 Release;
 3. runs the unit-test executable;
 4. runs a benchmark smoke workload with one construction run and 32 lookup iterations;
-5. rebuilds and runs the instrumented Debug coverage executable with the shared 72-test suite;
+5. rebuilds and runs the instrumented Debug coverage executable with the shared 74-test suite;
 6. enforces the configured coverage thresholds; and
 7. uploads the coverage XML as the `geometric-hash-table-coverage` artifact.
 

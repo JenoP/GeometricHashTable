@@ -14,7 +14,7 @@ namespace detail
 
 	inline bool IsAlmostEqual(const double a, const double b)
 	{
-		return std::abs(a - b) < detail::EPSILON;
+		return std::llround(a / EPSILON) == std::llround(b / EPSILON);
 	}
 
 	struct ParseResult : public std::from_chars_result

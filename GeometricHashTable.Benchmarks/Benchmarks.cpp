@@ -377,20 +377,19 @@ int RunLookupBenchmarks(const BenchmarkOptions& options)
 	std::cout << "\nLookup (" << options.lookupIterations << " iterations)\n";
 	RunLookupBenchmark("lookup-known", table, known, options.lookupIterations, true);
 	RunLookupBenchmark("lookup-known-reordered", table, reordered, options.lookupIterations, true);
-	const Triangle withinTolerance = BuildTriangle(
+	const Triangle withinCell = BuildTriangle(
 		0.0, 0.0, 0.0,
 		1.0, 0.0, 0.6661729,
 		1.0, 1.0, 0.6646931 + detail::EPSILON / 10.0);
-	RunLookupBenchmark("lookup-within-tolerance-hit", table, withinTolerance,
+	RunLookupBenchmark("lookup-same-quantized-cell-hit", table, withinCell,
 		options.lookupIterations, true);
-	RunLookupBenchmark("lookup-missing", table, missing, options.lookupIterations, false);
-
-	const Triangle nearTolerance = BuildTriangle(
+	const Triangle adjacentCell = BuildTriangle(
 		0.0, 0.0, 0.0,
 		1.0, 0.0, 0.6661729,
-		1.0 + detail::EPSILON / 2.0, 1.0, 0.6646931);
-	RunLookupBenchmark("lookup-near-tolerance", table, nearTolerance, options.lookupIterations,
-		false);
+		1.0 + detail::EPSILON * 0.6, 1.0, 0.6646931);
+	RunLookupBenchmark("lookup-adjacent-quantized-cell-miss", table, adjacentCell,
+		options.lookupIterations, false);
+	RunLookupBenchmark("lookup-missing", table, missing, options.lookupIterations, false);
 
 	for (const uint32_t tableSize : { 250'000u, 1'000'000u, 4'000'000u })
 	{
@@ -699,7 +698,7 @@ void RunToleranceAndNormalizationBenchmarks(std::size_t iterations)
 		<< 1'000'000'000.0 / toleranceNs << " hashes/sec"
 		<< " checksum=" << toleranceChecksum << '\n';
 
-	const Point3 higherXLowerY{ 1.0 + detail::EPSILON / 2.0, 1.0, 3.0 };
+	const Point3 higherXLowerY{ 1.0 + detail::EPSILON * 0.25, 1.0, 3.0 };
 	const Point3 lowerXHigherY{ 1.0, 2.0, 3.0 };
 	std::uint64_t orderingChecksum = 0;
 	const auto orderingStart = Clock::now();
