@@ -52,8 +52,25 @@ Triangle BuildTriangle(double x1, double y1, double z1,
 }
 
 std::filesystem::path WavySurfacePath() {
-	return std::filesystem::path(__FILE__).parent_path().parent_path() /
-		"GeometricHashTable.Console" / "wavy_surface_100000.stl";
+	const std::filesystem::path fixtureRelative =
+		std::filesystem::path("GeometricHashTable.Console") / "wavy_surface_100000.stl";
+	const std::filesystem::path sourceRelative =
+		std::filesystem::path(__FILE__).parent_path().parent_path() / fixtureRelative;
+	if (std::filesystem::exists(sourceRelative))
+		return sourceRelative;
+
+	for (auto directory = std::filesystem::current_path(); !directory.empty();) {
+		const std::filesystem::path candidate = directory / fixtureRelative;
+		if (std::filesystem::exists(candidate))
+			return candidate;
+
+		const std::filesystem::path parent = directory.parent_path();
+		if (parent == directory)
+			break;
+		directory = parent;
+	}
+
+	throw std::runtime_error("Unable to locate wavy_surface_100000.stl fixture.");
 }
 
 } // namespace
