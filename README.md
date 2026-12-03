@@ -21,7 +21,8 @@ The hash is **not collision-free**. Each triangle maps to one slot, and a slot a
 3. **Normalize:** The `Triangle` point constructor and `GetNormalizedTriangle()` sort vertices lexicographically. For each coordinate, values that round to the same `1e-6` grid integer are treated as ties.
 4. **Hash:** Coordinates are converted to grid integers with `std::llround(coordinate / tolerance)`, then mixed with `mix64()`. By default, triangle vertex hashes are sorted before combining, so the hash is independent of vertex order.
 5. **Store:** `_ConstructTriangle()` stores a triangle in its computed slot only if that slot is empty. There is no collision chain or probing.
-6. **Lookup:** `Lookup()` hashes the query to one slot and compares the stored triangle using the same grid-cell equality as `Point3`.
+6. **Reconstruct:** Each successful `Construct()` clears and resizes the table before reading the new file, replacing the previously loaded contents. A file-open failure occurs before this reset, so existing contents remain available.
+7. **Lookup:** `Lookup()` hashes the query to one slot and compares the stored triangle using the same grid-cell equality as `Point3`.
 
 ### Quantization and equality
 
@@ -106,7 +107,7 @@ Run the GoogleTest executable directly:
 .\x64\Release\GeometricHashTable.Tests.exe
 ```
 
-The GoogleTest suite contains 74 tests across point, triangle, parser, hash, and hash-table behavior. The coverage executable builds this same test source, so coverage collection runs the same suite rather than a separate set of tests.
+The shared GoogleTest source contains 73 tests across point, triangle, parser, hash, and hash-table behavior. The coverage executable builds this same source, so code-coverage runs execute the same tests.
 
 The tests cover, among other cases:
 
@@ -121,7 +122,7 @@ The tests cover, among other cases:
 - custom tolerances and table-size bounds
 - empty, degenerate, duplicate, and colliding facets
 - same-cell and adjacent-cell hash-table lookups, including coordinates differing by less than `1e-6` but quantizing differently
-- repeated and failed reconstruction
+- initial construction; same-file, different-file, and empty-file reconstruction; and preservation of existing data after a file-open failure
 - known and missing triangles in the included 100,000-facet STL fixture
 
 ## Benchmarks
@@ -152,7 +153,7 @@ Use a short smoke workload locally or in CI:
 
 Measured groups include:
 
-- construction at 250k, 1m, and 4m buckets
+- fresh-table construction at 250k, 1m, and 4m buckets, plus repeated construction on a reused table
 - serial, parallel, and bulk slot initialization
 - exact, reordered, same-quantized-cell hit, adjacent-cell miss, missing, mixed, randomized, and collision lookup workloads
 - order-independent and winding-sensitive triangle hashes, plus point, quantization, mixer, and reference-based `GetVertex()` microbenchmarks
@@ -187,7 +188,16 @@ The thresholds are configurable:
   -MinimumSourceBlockCoverage 90
 ```
 
-The coverage executable compiles the shared GoogleTest source and `HashTable.cpp` directly, ensuring the production implementation is included in the collected report. The gate reports only the selected base-code files (`Hash.h`, `Triangle.h`, and `HashTable.cpp`); test harness and benchmark code are not the coverage target. In the latest verified local Debug run, all **74 tests passed** and selected base code measured **96.84% line coverage** and **97.95% block coverage** (Hash: 100.00% / 100.00%; Triangle: 94.59% / 96.25%; HashTable: 97.14% / 98.80%). These figures depend on compiler and instrumentation details; the generated XML report and script gate are authoritative.
+The coverage executable compiles the shared GoogleTest source and `HashTable.cpp` directly, ensuring the production implementation is included in the collected report. Reconstruction tests in the shared source exercise the clear-and-resize path, including repeated loads and empty input. The gate reports only the selected base-code files (`Hash.h`, `Triangle.h`, and `HashTable.cpp`); test harness and benchmark code are not the coverage target. Coverage percentages depend on compiler and instrumentation details; the generated XML report and script gate are authoritative. Re-run `Run-Coverage.ps1` after source or test changes rather than relying on previously recorded percentages.
+
+## Known limitations and release readiness
+
+- **A malformed STL can leave a partial reconstruction.** The current table is reset after the file opens and facets are then loaded incrementally. If parsing fails partway through, prior contents have already been cleared and earlier facets from the new file may remain. A file-open failure occurs before reset and preserves the previous contents.
+- **Use a nonzero table size.** A zero-sized table may be constructed with an empty file, but constructing non-empty input or calling `Lookup()` has no valid slot and is unsafe.
+- **Validate coordinates before loading.** Non-finite values and values whose scaled magnitude exceeds the `long long` range are not rejected by the parser, while quantization requires representable finite inputs.
+- **Account for direct-map collisions.** A colliding triangle is not retained, so lookup may return false for a triangle that appeared in the STL. Increase table size to reduce, not eliminate, this risk.
+
+The table can be safely reconstructed from another STL, but the remaining limitations should be resolved or explicitly accepted before a production release. Passing unit tests and the configured coverage threshold alone do not establish release readiness.
 
 ## Continuous integration
 
@@ -197,7 +207,7 @@ The coverage executable compiles the shared GoogleTest source and `HashTable.cpp
 2. builds the solution for x64 Release;
 3. runs the unit-test executable;
 4. runs a benchmark smoke workload with one construction run and 32 lookup iterations;
-5. rebuilds and runs the instrumented Debug coverage executable with the shared 74-test suite;
+5. rebuilds and runs the instrumented Debug coverage executable with the shared GoogleTest suite;
 6. enforces the configured coverage thresholds; and
 7. uploads the coverage XML as the `geometric-hash-table-coverage` artifact.
 

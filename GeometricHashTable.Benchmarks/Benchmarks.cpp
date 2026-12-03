@@ -116,6 +116,9 @@ Triangle BuildTriangle(double x1, double y1, double z1,
 		Point3{ x3, y3, z3 } };
 }
 
+std::vector<Triangle> LoadLookupTriangles(const std::filesystem::path& stlPath,
+	std::size_t maximumCount);
+
 struct BenchmarkSlotLayout
 {
 	std::uint8_t IsOccupied;
@@ -212,10 +215,15 @@ int RunConstructionBenchmarks(const BenchmarkOptions& options)
 	PrintSummary("construct-table-1m", summary, " ms", 100'000.0, true);
 
 	{
+		const std::vector<Triangle> sampleTriangles = LoadLookupTriangles(options.stlPath, 1);
+		const Triangle& sampleTriangle = sampleTriangles.front();
+		HashTable reusedTable(TABLE_SIZE);
+		reusedTable.Construct(options.stlPath.string());
+		if (!reusedTable.Lookup(sampleTriangle))
+			throw std::runtime_error("Construction reuse benchmark warmup lookup failed.");
+
 		std::vector<double> reuseSamples;
 		reuseSamples.reserve(options.constructionIterations);
-		HashTable reusedTable(TABLE_SIZE);
-
 		for (std::size_t iteration = 0; iteration < options.constructionIterations; ++iteration)
 		{
 			const auto start = Clock::now();
@@ -223,6 +231,8 @@ int RunConstructionBenchmarks(const BenchmarkOptions& options)
 			const auto end = Clock::now();
 			reuseSamples.push_back(
 				std::chrono::duration_cast<Duration>(end - start).count() / 1'000'000.0);
+			if (!reusedTable.Lookup(sampleTriangle))
+				throw std::runtime_error("Construction reuse benchmark lookup failed.");
 		}
 
 		PrintSummary("construct-reuse-table-1m", Summarize(reuseSamples), " ms", 100'000.0, true);

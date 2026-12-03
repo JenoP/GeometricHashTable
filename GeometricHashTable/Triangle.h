@@ -14,6 +14,8 @@ namespace detail
 
 	inline bool IsAlmostEqual(const double a, const double b)
 	{
+		// This way of rounding/normalization aligns with Hashing algorithm.
+
 		return std::llround(a / EPSILON) == std::llround(b / EPSILON);
 	}
 

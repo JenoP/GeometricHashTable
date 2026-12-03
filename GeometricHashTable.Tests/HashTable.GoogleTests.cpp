@@ -270,18 +270,18 @@ TEST(HashTableTests, DuplicateAndDistinctTrianglesAreRetained) {
 	EXPECT_TRUE(table.Lookup(BuildTriangle(5, 5, 0, 6, 5, 0, 5, 6, 0)));
 }
 
-TEST(HashTableTests, RepeatedConstructionAddsDistinctBuckets) {
-	TemporaryStlFile first(
-		"solid first\n  outer loop\n   vertex 0 0 0\n   vertex 1 0 0\n   vertex 0 1 0\n  endloop\nendsolid first\n");
-	TemporaryStlFile second(
-		"solid second\n  outer loop\n   vertex 5 5 0\n   vertex 6 5 0\n   vertex 5 6 0\n  endloop\nendsolid second\n");
+TEST(HashTableTests, ConstructingEmptyStlClearsPreviouslyLoadedTriangles) {
+	TemporaryStlFile populated(
+		"solid populated\n  outer loop\n   vertex 0 0 0\n   vertex 1 0 0\n   vertex 0 1 0\n  endloop\nendsolid populated\n");
+	TemporaryStlFile empty("solid empty\nendsolid empty\n");
 
 	HashTable table(1'000'000);
-	table.Construct(first.path().string());
-	table.Construct(second.path().string());
+	const Triangle previous = BuildTriangle(0, 0, 0, 1, 0, 0, 0, 1, 0);
+	table.Construct(populated.path().string());
+	ASSERT_TRUE(table.Lookup(previous));
 
-	EXPECT_TRUE(table.Lookup(BuildTriangle(0, 0, 0, 1, 0, 0, 0, 1, 0)));
-	EXPECT_TRUE(table.Lookup(BuildTriangle(5, 5, 0, 6, 5, 0, 5, 6, 0)));
+	table.Construct(empty.path().string());
+	EXPECT_FALSE(table.Lookup(previous));
 }
 
 TEST(HashTableTests, FailedReconstructionPreservesExistingLookups) {
@@ -292,6 +292,35 @@ TEST(HashTableTests, FailedReconstructionPreservesExistingLookups) {
 	table.Construct(file.path().string());
 	EXPECT_THROW(table.Construct("missing_reconstruction_file.stl"), std::invalid_argument);
 	EXPECT_TRUE(table.Lookup(BuildTriangle(0, 0, 0, 1, 0, 0, 0, 1, 0)));
+}
+
+TEST(HashTableTests, ReconstructingWithDifferentStlReplacesPreviousContents) {
+	TemporaryStlFile first(
+		"solid first\n  outer loop\n   vertex 0 0 0\n   vertex 1 0 0\n   vertex 0 1 0\n  endloop\nendsolid first\n");
+	TemporaryStlFile second(
+		"solid second\n  outer loop\n   vertex 5 5 0\n   vertex 6 5 0\n   vertex 5 6 0\n  endloop\nendsolid second\n");
+
+	HashTable table(1'000'000);
+	const Triangle oldTriangle = BuildTriangle(0, 0, 0, 1, 0, 0, 0, 1, 0);
+	const Triangle newTriangle = BuildTriangle(5, 5, 0, 6, 5, 0, 5, 6, 0);
+	table.Construct(first.path().string());
+	ASSERT_TRUE(table.Lookup(oldTriangle));
+
+	table.Construct(second.path().string());
+	EXPECT_FALSE(table.Lookup(oldTriangle));
+	EXPECT_TRUE(table.Lookup(newTriangle));
+}
+
+TEST(HashTableTests, ReconstructingSameStlKeepsItsTrianglesLookupable) {
+	TemporaryStlFile file(
+		"solid repeated\n  outer loop\n   vertex 0 0 0\n   vertex 1 0 0\n   vertex 0 1 0\n  endloop\nendsolid repeated\n");
+	HashTable table(1'000'000);
+	const Triangle triangle = BuildTriangle(0, 0, 0, 1, 0, 0, 0, 1, 0);
+
+	table.Construct(file.path().string());
+	ASSERT_TRUE(table.Lookup(triangle));
+	EXPECT_NO_THROW(table.Construct(file.path().string()));
+	EXPECT_TRUE(table.Lookup(triangle));
 }
 
 TEST(HashTableTests, CollisionsRetainOnlyPrimarySlot) {
@@ -358,18 +387,6 @@ TEST(HashTests, SixPermutationsRemainStableAcrossCoordinateGrid) {
 			}
 		}
 	}
-}
-
-TEST(HashTableTests, EmptyReconstructionRetainsPriorBuckets) {
-	TemporaryStlFile first(
-		"solid first\n  outer loop\n   vertex 0 0 0\n   vertex 1 0 0\n   vertex 0 1 0\n  endloop\nendsolid first\n");
-	TemporaryStlFile empty("solid empty\nendsolid empty\n");
-
-	HashTable table(1'000'000);
-	table.Construct(first.path().string());
-	table.Construct(empty.path().string());
-
-	EXPECT_TRUE(table.Lookup(BuildTriangle(0, 0, 0, 1, 0, 0, 0, 1, 0)));
 }
 
 TEST(HashTableTests, NegativeCoordinateLookupRejectsOutsideTolerance) {
@@ -751,19 +768,6 @@ TEST(HashTableTests, MalformedFacetDoesNotBecomeLookupable) {
 	EXPECT_FALSE(table.Lookup(BuildTriangle(2, 2, 2, 3, 2, 2, 2, 3, 2)));
 }
 
-TEST(HashTableTests, ReconstructingSameFacetIsIdempotentForLookup) {
-	TemporaryStlFile file(
-		"solid repeated\n"
-		" outer loop\n  vertex 0 0 0\n  vertex 1 0 0\n  vertex 0 1 0\n endloop\n"
-		"endsolid repeated\n");
-	HashTable table(1'000'000);
-	const Triangle triangle = BuildTriangle(0, 0, 0, 1, 0, 0, 0, 1, 0);
-	table.Construct(file.path().string());
-	ASSERT_TRUE(table.Lookup(triangle));
-	table.Construct(file.path().string());
-	EXPECT_TRUE(table.Lookup(triangle));
-}
-
 TEST(HashTableTests, LookupUsesQuantizedEqualityAcrossCellBoundaries) {
 	TemporaryStlFile file(
 		"solid quantized_cells\n"
@@ -896,22 +900,6 @@ TEST(HashTests, ZeroTableSizeAndRepeatedPointsHaveStableHashes) {
 	EXPECT_EQ(hashTriangle(repeated, repeated, repeated, 4096),
 		hashTriangle(repeated, repeated, repeated, 4096));
 	EXPECT_LT(hashTriangle(repeated, repeated, repeated, 4096), 4096u);
-}
-
-TEST(HashTableTests, RepeatedFacetAndReconstructionKeepOnlyExpectedLookup) {
-	TemporaryStlFile file(
-		"solid reconstruct\n"
-		" outer loop\n  vertex 0 0 0\n  vertex 1 0 0\n  vertex 0 1 0\n endloop\n"
-		" outer loop\n  vertex 0 0 0\n  vertex 1 0 0\n  vertex 0 1 0\n endloop\n"
-		"endsolid reconstruct\n");
-	HashTable table(1'024);
-	table.Construct(file.path().string());
-
-	const Triangle repeated = BuildTriangle(0, 0, 0, 1, 0, 0, 0, 1, 0);
-	EXPECT_TRUE(table.Lookup(repeated));
-
-	table.Construct(file.path().string());
-	EXPECT_TRUE(table.Lookup(repeated));
 }
 
 TEST(HashTableTests, NearAndOutsideToleranceRemainDistinctAcrossAllAxes) {

@@ -37,7 +37,7 @@ void HashTable::Construct(const std::string& stlFileStr)
 
 void HashTable::_Initialize(const std::string& stlFileStr, std::ifstream& stlFileStream)
 {
-	// Disable stream buffering to reduce memory overhead.
+	// Disable buffering to reduce memory overhead.
 	stlFileStream.rdbuf()->pubsetbuf(nullptr, 0);
 
 	stlFileStream.open(stlFileStr);
@@ -46,6 +46,11 @@ void HashTable::_Initialize(const std::string& stlFileStr, std::ifstream& stlFil
 		throw std::invalid_argument("Unable to open given STL file.");
 	}
 	 
+	if (m_Triangles.size())
+	{
+		m_Triangles.clear();
+	}
+
 	m_Triangles.resize(m_maxEntries);
 }
 

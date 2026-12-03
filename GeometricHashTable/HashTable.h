@@ -23,7 +23,7 @@ private:
 	void _ConstructTriangle(std::ifstream& stlFileStream);
 
 private:
-	uint32_t m_maxEntries = 0;
+	const uint32_t m_maxEntries = 0;
 
 	std::vector<std::optional<Triangle>> m_Triangles;
 

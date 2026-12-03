@@ -34,7 +34,6 @@ static Triangle GetTriangle(const std::string_view& triangleStr)
 	const auto end = triangleStr.data() + triangleStr.size();
 
 	Triangle triangle;
-
 	res = std::from_chars(triangleStr.data() + 2 * BRACE_LEN, end, triangle[0].x);
 
 	for (auto* val : { &triangle[0].y, &triangle[0].z })
@@ -78,7 +77,7 @@ int main(int argc, char* argv[])
 			return EXIT_FAILURE;
 		}
 
-		const std::string& stlFileStr = argv[1];
+		const auto& stlFileStr = argv[1];
 
 		if (!AreValidInputArgs(stlFileStr))
 		{
