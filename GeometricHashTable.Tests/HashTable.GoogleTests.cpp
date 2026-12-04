@@ -48,7 +48,8 @@ private:
 Triangle BuildTriangle(double x1, double y1, double z1,
 					   double x2, double y2, double z2,
 					   double x3, double y3, double z3) {
-	return Triangle{ Point3{ x1, y1, z1 }, Point3{ x2, y2, z2 }, Point3{ x3, y3, z3 } };
+	Triangle triangle{ Point3{ x1, y1, z1 }, Point3{ x2, y2, z2 }, Point3{ x3, y3, z3 } };
+	return triangle.GetNormalizedTriangle();
 }
 
 std::filesystem::path WavySurfacePath() {
@@ -107,8 +108,9 @@ TEST(Point3Tests, OrderingTreatsCoordinatesInSameQuantizedCellAsTies) {
 	EXPECT_LT(lowerX, nextCellHigherX);
 }
 
-TEST(TriangleTests, ConstructorNormalizesAndDefaultIsOrigin) {
-	Triangle normalized = BuildTriangle(3.0, 3.0, 3.0, 1.0, 1.0, 1.0, 2.0, 2.0, 2.0);
+TEST(TriangleTests, ExplicitNormalizationSortsVerticesAndDefaultIsOrigin) {
+	Triangle normalized{ Point3{ 3.0, 3.0, 3.0 }, Point3{ 1.0, 1.0, 1.0 }, Point3{ 2.0, 2.0, 2.0 } };
+	normalized.GetNormalizedTriangle();
 	const Point3 first{ 1.0, 1.0, 1.0 };
 	const Point3 second{ 2.0, 2.0, 2.0 };
 	const Point3 third{ 3.0, 3.0, 3.0 };
@@ -220,6 +222,20 @@ TEST(HashTableTests, ConstructsAndLooksUpMinimalAsciiStl) {
 
 	EXPECT_TRUE(table.Lookup(BuildTriangle(0, 0, 0, 0, 1, 0, 1, 0, 0)));
 	EXPECT_TRUE(table.Lookup(BuildTriangle(1, 0, 0, 0, 0, 0, 0, 1, 0)));
+}
+
+TEST(HashTableTests, LookupRequiresCanonicalVertexOrder) {
+	TemporaryStlFile file(
+		"solid order\n"
+		" outer loop\n  vertex 0 0 0\n  vertex 0 1 0\n  vertex 1 0 0\n endloop\n"
+		"endsolid order\n");
+	HashTable table(1'000'000);
+	table.Construct(file.path().string());
+
+	const Triangle unnormalized{ Point3{ 1, 0, 0 }, Point3{ 0, 1, 0 }, Point3{ 0, 0, 0 } };
+	EXPECT_FALSE(table.Lookup(unnormalized));
+	Triangle normalized = unnormalized;
+	EXPECT_TRUE(table.Lookup(normalized.GetNormalizedTriangle()));
 }
 
 TEST(HashTableTests, LookupHonorsToleranceAndQuantization) {
@@ -495,17 +511,20 @@ TEST(Point3Tests, OrderingUsesXThenYThenZ) {
 }
 
 TEST(TriangleTests, AllSixPermutationsNormalizeToSameTriangle) {
-	const Triangle triangle = BuildTriangle(1, 2, 3, 4, 5, 6, 7, 8, 9);
+	Triangle triangle{ Point3{ 1, 2, 3 }, Point3{ 4, 5, 6 }, Point3{ 7, 8, 9 } };
+	triangle.GetNormalizedTriangle();
 	const std::array<Triangle, 6> permutations = {{
-		BuildTriangle(1, 2, 3, 4, 5, 6, 7, 8, 9),
-		BuildTriangle(1, 2, 3, 7, 8, 9, 4, 5, 6),
-		BuildTriangle(4, 5, 6, 1, 2, 3, 7, 8, 9),
-		BuildTriangle(4, 5, 6, 7, 8, 9, 1, 2, 3),
-		BuildTriangle(7, 8, 9, 1, 2, 3, 4, 5, 6),
-		BuildTriangle(7, 8, 9, 4, 5, 6, 1, 2, 3)
+		{ Point3{ 1, 2, 3 }, Point3{ 4, 5, 6 }, Point3{ 7, 8, 9 } },
+		{ Point3{ 1, 2, 3 }, Point3{ 7, 8, 9 }, Point3{ 4, 5, 6 } },
+		{ Point3{ 4, 5, 6 }, Point3{ 1, 2, 3 }, Point3{ 7, 8, 9 } },
+		{ Point3{ 4, 5, 6 }, Point3{ 7, 8, 9 }, Point3{ 1, 2, 3 } },
+		{ Point3{ 7, 8, 9 }, Point3{ 1, 2, 3 }, Point3{ 4, 5, 6 } },
+		{ Point3{ 7, 8, 9 }, Point3{ 4, 5, 6 }, Point3{ 1, 2, 3 } }
 	}};
-	for (const Triangle& permutation : permutations)
+	for (Triangle permutation : permutations) {
+		permutation.GetNormalizedTriangle();
 		EXPECT_EQ(triangle, permutation);
+	}
 }
 
 TEST(TriangleTests, DefaultTriangleDiffersFromNonOriginTriangle) {
@@ -515,7 +534,8 @@ TEST(TriangleTests, DefaultTriangleDiffersFromNonOriginTriangle) {
 }
 
 TEST(TriangleTests, NormalizationPreservesDuplicateVertices) {
-	const Triangle triangle = BuildTriangle(2, 0, 0, 1, 0, 0, 1, 0, 0);
+	Triangle triangle{ Point3{ 2, 0, 0 }, Point3{ 1, 0, 0 }, Point3{ 1, 0, 0 } };
+	triangle.GetNormalizedTriangle();
 	const Point3 repeated{ 1, 0, 0 };
 	const Point3 distinct{ 2, 0, 0 };
 	EXPECT_EQ(triangle[0], repeated);
@@ -646,7 +666,7 @@ TEST(HashTableTests, DefaultTriangleIsRejectedInEmptyTable) {
 	EXPECT_FALSE(table.Lookup(defaultTriangle));
 }
 
-TEST(HashTableTests, WavyFixtureLookupIgnoresVertexOrder) {
+TEST(HashTableTests, WavyFixtureLookupSucceedsAfterQueryNormalization) {
 	HashTable table(1'000'000);
 	table.Construct(WavySurfacePath().string());
 	const Triangle reordered = BuildTriangle(

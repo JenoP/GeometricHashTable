@@ -17,16 +17,16 @@ The hash is **not collision-free**. Each triangle maps to one slot, and a slot a
 ## How it works
 
 1. **Read ASCII STL:** `HashTable::Construct()` scans for lines beginning with `outer loop` and reads the following three lines as vertex records. Binary STL is not supported.
-2. **Parse coordinates:** `GetVertex()` fills a caller-provided `Point3&`. It requires the `vertex` prefix, then uses `std::from_chars` to read three coordinates; conversion errors throw `std::runtime_error`.
-3. **Normalize:** The `Triangle` point constructor and `GetNormalizedTriangle()` sort vertices lexicographically. For each coordinate, values that round to the same `1e-6` grid integer are treated as ties.
+2. **Parse coordinates:** `GetVertex()` fills a caller-provided `Point3&`. It requires the `vertex` prefix, then uses `std::from_chars` to read three coordinates; conversion errors throw an exception derived from `std::runtime_error`.
+3. **Normalize:** `Triangle` is an aggregate, so initialization preserves the supplied vertex order. Calling `GetNormalizedTriangle()` sorts the triangle in place, lexicographically by quantized coordinate cell, and returns a reference to it. `HashTable` normalizes facets as it stores them; callers must normalize query triangles before `Lookup()` because lookup compares the stored and supplied vertices in order.
 4. **Hash:** Coordinates are converted to grid integers with `std::llround(coordinate / tolerance)`, then mixed with `mix64()`. By default, triangle vertex hashes are sorted before combining, so the hash is independent of vertex order.
-5. **Store:** `_ConstructTriangle()` stores a triangle in its computed slot only if that slot is empty. There is no collision chain or probing.
+5. **Store:** `_ConstructTriangle()` normalizes each facet and stores it in its computed slot only if that slot is empty. There is no collision chain or probing.
 6. **Reconstruct:** Each successful `Construct()` clears and resizes the table before reading the new file, replacing the previously loaded contents. A file-open failure occurs before this reset, so existing contents remain available.
-7. **Lookup:** `Lookup()` hashes the query to one slot and compares the stored triangle using the same grid-cell equality as `Point3`.
+7. **Lookup:** `Lookup()` hashes the query to one slot and compares the stored and supplied vertices in order using `Point3` grid-cell equality; it does not normalize the query.
 
 ### Quantization and equality
 
-`Point3` equality is **same quantized cell**, not “absolute difference is less than epsilon.” Each coordinate is rounded with `std::llround(value / 1e-6)`; points are equal only when all three rounded integers match. Hashing uses the same quantization by default, so points considered equal by the normal `HashTable` path produce matching point hashes and triangle bucket indexes.
+`Point3` equality is **same quantized cell**, not “absolute difference is less than epsilon.” Each coordinate is rounded with `std::llround(value / 1e-6)`; points are equal only when all three rounded integers match. Hashing uses the same quantization by default, so points considered equal by the normal `HashTable` path produce matching point hashes and triangle bucket indexes. Triangle equality remains vertex-order-sensitive; `GetNormalizedTriangle()` provides canonical order. `HashTable::Lookup()` does not normalize its argument, so normalize caller-created queries first (the console application does this).
 
 This rule is transitive and keeps equality aligned with hashing, but it has a boundary trade-off: two very close values can be unequal if they lie on opposite sides of a rounding boundary. Conversely, values in one cell can differ by nearly `1e-6`. Half-cell ties follow `std::llround` rounding (away from zero). Direct callers of `hashPoint` or `hashTriangle` that pass a custom tolerance should not assume it matches `Point3` equality; the table uses the default `1e-6`, matching `detail::EPSILON`.
 
@@ -69,10 +69,11 @@ The repository contains five Visual Studio projects. The workflow builds x64 Rel
 HashTable table(1'000'000);
 table.Construct("GeometricHashTable.Console/wavy_surface_100000.stl");
 
-Triangle triangle(
+Triangle triangle{
 	Point3{ 0.0, 0.0, 0.0 },
 	Point3{ 1.0, 0.0, 0.6661729 },
-	Point3{ 1.0, 1.0, 0.6646931 });
+	Point3{ 1.0, 1.0, 0.6646931 }};
+triangle.GetNormalizedTriangle();
 
 bool exists = table.Lookup(triangle);
 
@@ -107,7 +108,7 @@ Run the GoogleTest executable directly:
 .\x64\Release\GeometricHashTable.Tests.exe
 ```
 
-The shared GoogleTest source contains 73 tests across point, triangle, parser, hash, and hash-table behavior. The coverage executable builds this same source, so code-coverage runs execute the same tests.
+The shared GoogleTest source contains 74 tests across point, triangle, parser, hash, and hash-table behavior. The coverage executable builds this same source, so code-coverage runs execute the same tests, including the requirement to normalize query triangles before lookup.
 
 The tests cover, among other cases:
 
@@ -115,12 +116,14 @@ The tests cover, among other cases:
 - parser prefix validation and the current behavior for malformed, missing, out-of-range, incomplete-exponent, trailing, and non-finite coordinate input
 - `GetVertex()` conversion errors for malformed, missing, and out-of-range coordinates, plus accepted numeric prefixes and ignored trailing tokens
 - point equality and lexicographic ordering by quantization cell
+- explicit, in-place triangle normalization across all vertex permutations, including duplicate vertices
 - matching point/triangle equality and default-hash results, including same-cell and adjacent-cell boundary cases
 - NaN-characterized parsing/comparison behavior and negative-zero quantization
 - every triangle vertex permutation
 - winding-sensitive and winding-independent hash variants
 - custom tolerances and table-size bounds
 - empty, degenerate, duplicate, and colliding facets
+- the ordered-vertex comparison performed by `Lookup()` and the requirement to normalize query triangles
 - same-cell and adjacent-cell hash-table lookups, including coordinates differing by less than `1e-6` but quantizing differently
 - initial construction; same-file, different-file, and empty-file reconstruction; and preservation of existing data after a file-open failure
 - known and missing triangles in the included 100,000-facet STL fixture
@@ -155,10 +158,10 @@ Measured groups include:
 
 - fresh-table construction at 250k, 1m, and 4m buckets, plus repeated construction on a reused table
 - serial, parallel, and bulk slot initialization
-- exact, reordered, same-quantized-cell hit, adjacent-cell miss, missing, mixed, randomized, and collision lookup workloads
+- exact and explicitly normalized reordered queries, same-quantized-cell hits, adjacent-cell misses, missing, mixed, randomized, and collision lookup workloads
 - order-independent and winding-sensitive triangle hashes, plus point, quantization, mixer, and reference-based `GetVertex()` microbenchmarks
 - hash distribution across 4096 buckets
-- quantized-cell point ordering and triangle-normalization microbenchmarks
+- quantized-cell point ordering and explicit `GetNormalizedTriangle()` normalization microbenchmarks
 
 Lookup workloads validate expected results with checksums and fail the executable on a mismatch. The same-cell and adjacent-cell cases specifically guard the equality/hash contract. This executable is a benchmark smoke/correctness harness, not a separate unit-test project. Benchmark timings are observations, not asserted performance thresholds; run Release builds on a representative, otherwise-idle machine when comparing results.
 
@@ -197,7 +200,7 @@ The coverage executable compiles the shared GoogleTest source and `HashTable.cpp
 - **Validate coordinates before loading.** Non-finite values and values whose scaled magnitude exceeds the `long long` range are not rejected by the parser, while quantization requires representable finite inputs.
 - **Account for direct-map collisions.** A colliding triangle is not retained, so lookup may return false for a triangle that appeared in the STL. Increase table size to reduce, not eliminate, this risk.
 
-The table can be safely reconstructed from another STL, but the remaining limitations should be resolved or explicitly accepted before a production release. Passing unit tests and the configured coverage threshold alone do not establish release readiness.
+The table can be reconstructed from another STL, but release readiness is **conditional, not production-ready by default**. In addition to the limitations above, callers must normalize query triangles before lookup; this is easy to miss because triangle hashing itself is order-independent. Before release, either make this contract prominent in the public API or change the implementation to normalize queries, and resolve or explicitly accept the input-validation, zero-capacity, partial-reconstruction, and collision behaviors. Passing unit tests and the configured coverage threshold alone do not establish release readiness.
 
 ## Continuous integration
 

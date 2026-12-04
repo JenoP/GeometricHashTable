@@ -6,7 +6,7 @@
 
 namespace detail
 {
-	static constexpr double EPSILON = 1e-6;
+	static constexpr double EPSILON = 1e-6; // This value aligns with Hashing algorithm.
 
 	static constexpr auto VERTEX_STR = "vertex";
 	static constexpr auto VERTEX_LEN = 6; // Length of string "vertex".
@@ -29,7 +29,7 @@ namespace detail
 		{
 			if (res.ec != std::errc())
 			{
-				throw std::runtime_error(std::make_error_code(res.ec).message());
+				throw std::system_error(std::make_error_code(res.ec));
 			}
 		}
 	};
@@ -74,15 +74,6 @@ struct Point3
 
 struct Triangle : public std::array<Point3, 3>
 {
-	using Base = std::array<Point3, 3>;
-	using Base::Base;
-
-	Triangle(const Point3& p1, const Point3& p2, const Point3& p3)
-		: Base(p1, p2, p3)
-	{
-		std::sort(this->begin(), this->end());
-	}
-
 	Triangle& GetNormalizedTriangle()
 	{
 		std::sort(this->begin(), this->end());

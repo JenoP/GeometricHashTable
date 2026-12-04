@@ -18,8 +18,8 @@ static inline void PrintUsage()
 {
 	std::cout << "Invalid input arguments." << '\n';
 
-	std::cout << "Usage ==> GeometricHashTable.exe <Geometric STL file> <Triangle to lookup>" << '\n' << '\n';
-	std::cout << "Example ==> " << "\"" << CMD_LINE_USAGE_STR << "\"" << '\n';
+	std::cout << "Usage => GeometricHashTable.exe <Geometric STL file> <Triangle to lookup>" << '\n' << '\n';
+	std::cout << "Example => " << "\"" << CMD_LINE_USAGE_STR << "\"" << '\n';
 }
 
 // Parse and construct triangle from command line input.
