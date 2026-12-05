@@ -76,7 +76,7 @@ struct Triangle : public std::array<Point3, 3>
 {
 	Triangle& GetNormalizedTriangle()
 	{
-		std::sort(this->begin(), this->end());
+		std::sort(begin(), end());
 
 		return *this;
 	}
