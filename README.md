@@ -214,6 +214,26 @@ The thresholds are configurable:
 
 The coverage executable compiles the shared GoogleTest source and `HashTable.cpp` directly, ensuring the production implementation is included in the collected report. Reconstruction tests exercise clearing, repeated loads, empty input, preservation on file-open failure, and the partial table state left by a parse failure. The gate reports only the selected base-code files (`Hash.h`, `Triangle.h`, and `HashTable.cpp`); test harness and benchmark code are not the coverage target. Coverage percentages depend on compiler and instrumentation details; the generated XML report and script gate are authoritative. Re-run `Run-Coverage.ps1` after source or test changes rather than relying on previously recorded percentages.
 
+## Test review and next priorities
+
+The current validation set is broad for the library's present behavior: 75 unit tests cover the point, triangle, parser, hash, and hash-table contracts; benchmark workloads validate representative lookup results; and CI runs both the unit suite and coverage gate. The unit suite was run during this review: **75 passed, 0 failed**.
+
+| Validation layer | Useful evidence | Not a substitute for |
+|---|---|---|
+| GoogleTest unit suite | Deterministic behavior of parsing, quantization, hashing, reconstruction, collisions, and lookup | Tests of a separately built command-line process or malformed-input safety beyond the cases listed above |
+| Benchmark executable | Smoke-level correctness checks and repeatable observations of selected workloads | A statistically controlled performance baseline or a pass/fail performance threshold |
+| Coverage gate | Instrumented line and block execution for the selected library source files | Proof of correctness, test quality, or coverage of the console and benchmark applications |
+
+No additional unit, benchmark, or coverage project is added in this review: the existing suite already exercises the current library contracts extensively, and duplicating those cases would add maintenance without meaningful assurance. In particular, tests for safer behavior should be added alongside a production change that implements that behavior, rather than making the current unsafe or partial behavior look intentional.
+
+The highest-value additions to make with future production changes are:
+
+1. **Parser hardening:** table-driven valid/invalid ASCII STL records, including whitespace and token boundaries, trailing data, non-finite numbers, and coordinates outside the quantizer's representable range.
+2. **Safe construction semantics:** tests for the chosen behavior after malformed input, plus repeated and empty reconstruction; if construction becomes transactional, verify that a failed replacement preserves the previous table.
+3. **Capacity and collision policy:** define and test lookup/construction behavior for a zero-capacity table and verify whichever collision guarantees the API promises.
+4. **Consumer integration:** a console-process test for argument validation, parse failures, exit status, and a known hit/miss, along with a compile-only check that each public header works when included on its own.
+5. **Performance regression tracking:** if performance is a release requirement, record repeated Release measurements on controlled hardware and compare them to an agreed baseline; keep timing thresholds out of ordinary unit tests.
+
 ## Known limitations and release readiness
 
 - **A malformed STL can leave a partial reconstruction.** The current table is reset after the file opens and facets are then loaded incrementally. If parsing fails partway through, prior contents have already been cleared and earlier facets from the new file may remain. A file-open failure occurs before reset and preserves the previous contents.
