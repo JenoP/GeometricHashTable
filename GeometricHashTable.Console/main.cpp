@@ -63,6 +63,12 @@ static inline bool AreValidInputArgs(const std::string& stlFileStr)
 	return std::filesystem::exists(stlFileStr);
 }
 
+template <typename T>
+static inline auto GetElapsedTime(const auto& start, const auto& end)
+{
+	return std::chrono::duration_cast<T>(end - start).count();
+}
+
 
 int main(int argc, char* argv[])
 {
@@ -87,7 +93,7 @@ int main(int argc, char* argv[])
 		hashTable.Construct(stlFileStr);
 		auto end = chrono::steady_clock::now();
 
-		auto elapsed = chrono::duration_cast<chrono::milliseconds>(end - start).count();
+		auto elapsed = GetElapsedTime<chrono::milliseconds>(start, end);
 		std::cout << "Hash table construction time: " << elapsed << " MILLIsec" << '\n';
 
 		const auto triangle = GetTriangle(argv[2]);
@@ -98,7 +104,7 @@ int main(int argc, char* argv[])
 
 		std::cout << "Given triangle " << (triangleExists ? "" : "NOT ") << "exists." << '\n';
 
-		elapsed = chrono::duration_cast<chrono::nanoseconds>(end - start).count();
+		elapsed = GetElapsedTime<chrono::nanoseconds>(start, end);
 		std::cout << "Triangle lookup time: " << elapsed << " NANOsec" << '\n';
 
 		return EXIT_SUCCESS;
