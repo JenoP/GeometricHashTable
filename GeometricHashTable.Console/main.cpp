@@ -71,15 +71,9 @@ int main(int argc, char* argv[])
 		std::ios_base::sync_with_stdio(false);
 		std::cin.tie(nullptr);
 
-		if (argc != 3)
-		{
-			PrintUsage();
-			return EXIT_FAILURE;
-		}
-
 		const auto& stlFileStr = argv[1];
 
-		if (!AreValidInputArgs(stlFileStr))
+		if (argc != 3 || !AreValidInputArgs(stlFileStr))
 		{
 			PrintUsage();
 			return EXIT_FAILURE;
@@ -93,8 +87,8 @@ int main(int argc, char* argv[])
 		hashTable.Construct(stlFileStr);
 		auto end = chrono::steady_clock::now();
 
-		auto elapsedTime = chrono::duration_cast<chrono::milliseconds>(end - start).count();
-		std::cout << "Time taken for Hash table construction: " << elapsedTime << " MILLIseconds" << '\n';
+		auto elapsed = chrono::duration_cast<chrono::milliseconds>(end - start).count();
+		std::cout << "Hash table construction time: " << elapsed << " MILLIsec" << '\n';
 
 		const auto triangle = GetTriangle(argv[2]);
 
@@ -104,8 +98,8 @@ int main(int argc, char* argv[])
 
 		std::cout << "Given triangle " << (triangleExists ? "" : "NOT ") << "exists." << '\n';
 
-		elapsedTime = chrono::duration_cast<chrono::nanoseconds>(end - start).count();
-		std::cout << "Time taken for triangle lookup: " << elapsedTime << " NANOseconds" << '\n';
+		elapsed = chrono::duration_cast<chrono::nanoseconds>(end - start).count();
+		std::cout << "Triangle lookup time: " << elapsed << " NANOsec" << '\n';
 
 		return EXIT_SUCCESS;
 	}
