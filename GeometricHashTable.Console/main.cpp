@@ -8,7 +8,8 @@
 
 static constexpr auto MAX_TRIANGLES = 1'000'000; // 1 Million
 
-static constexpr auto CMD_LINE_USAGE_STR = "GeometricHashTable.exe wavy_surface_100000.stl {{0.000000e+00,0.000000e+00,0.000000e+00}{1.000000e+00,1.000000e+00,6.646931e-01}{0.000000e+00,1.000000e+00,0.000000e+00}}";
+static constexpr auto CMD_LINE_USAGE_STR1 = "Usage => GeometricHashTable.exe <Geometric STL file> <Triangle to lookup>";
+static constexpr auto CMD_LINE_USAGE_STR2 = "GeometricHashTable.exe wavy_surface_100000.stl {{0.000000e+00,0.000000e+00,0.000000e+00}{1.000000e+00,1.000000e+00,6.646931e-01}{0.000000e+00,1.000000e+00,0.000000e+00}}";
 
 static constexpr auto BRACE_LEN = 1; // Length of '{' or '}' character.
 static constexpr auto COMMA_LEN = 1; // Length of ',' character.
@@ -16,10 +17,9 @@ static constexpr auto COMMA_LEN = 1; // Length of ',' character.
 
 static inline void PrintUsage()
 {
-	std::cout << "Invalid input arguments." << '\n';
+	std::cout << "Invalid input arguments. " << CMD_LINE_USAGE_STR1 << '\n' << '\n';
 
-	std::cout << "Usage => GeometricHashTable.exe <Geometric STL file> <Triangle to lookup>" << '\n' << '\n';
-	std::cout << "Example => " << "\"" << CMD_LINE_USAGE_STR << "\"" << '\n';
+	std::cout << "Example => " << "\"" << CMD_LINE_USAGE_STR2 << "\"" << '\n';
 }
 
 // Parse and construct triangle from command line input.
