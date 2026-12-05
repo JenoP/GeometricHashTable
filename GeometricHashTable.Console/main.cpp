@@ -28,7 +28,7 @@ static inline void PrintUsage()
 static Triangle GetTriangle(const std::string_view& triangleStr)
 {
 	detail::ParseResult res;
-	const auto& start = res.ptr;
+	auto& start = res.ptr;
 	const auto end = triangleStr.data() + triangleStr.size();
 
 	Triangle triangle;
