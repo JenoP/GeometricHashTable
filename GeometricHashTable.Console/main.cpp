@@ -22,10 +22,9 @@ static inline void PrintUsage()
 	std::cout << "Example => " << "\"" << CMD_LINE_USAGE_STR2 << "\"" << '\n';
 }
 
-// Parse and construct triangle from command line input.
-
-// Example command line input below that represents a triangle.
-// "{{0.000000e+00,0.000000e+00,0.000000e+00}{1.000000e+00,1.000000e+00,6.646931e-01}{0.000000e+00,1.000000e+00,0.000000e+00}}"
+// Construct triangle from command line input.
+// Example command line input below.
+// "{{0.000e+00,0.000e+00,0.000e+00}{1.000e+00,1.000e+00,6.646931e-01}{0.0000e+00,1.00e+00,0.000e+00}}"
 
 static Triangle GetTriangle(const std::string_view& triangleStr)
 {
