@@ -310,6 +310,26 @@ TEST(HashTableTests, FailedReconstructionPreservesExistingLookups) {
 	EXPECT_TRUE(table.Lookup(BuildTriangle(0, 0, 0, 1, 0, 0, 0, 1, 0)));
 }
 
+TEST(HashTableTests, MalformedReconstructionLeavesOnlyAlreadyParsedNewFacets) {
+	TemporaryStlFile original(
+		"solid original\n  outer loop\n   vertex 0 0 0\n   vertex 1 0 0\n   vertex 0 1 0\n  endloop\nendsolid original\n");
+	TemporaryStlFile malformed(
+		"solid replacement\n"
+		" outer loop\n  vertex 5 5 0\n  vertex 6 5 0\n  vertex 5 6 0\n endloop\n"
+		" outer loop\n  vertex 7 7 0\n  vertex 8 7 0\n  invalid 7 8 0\n endloop\n"
+		"endsolid replacement\n");
+
+	HashTable table(1'000'000);
+	const Triangle oldTriangle = BuildTriangle(0, 0, 0, 1, 0, 0, 0, 1, 0);
+	const Triangle parsedTriangle = BuildTriangle(5, 5, 0, 6, 5, 0, 5, 6, 0);
+	table.Construct(original.path().string());
+	ASSERT_TRUE(table.Lookup(oldTriangle));
+
+	EXPECT_THROW(table.Construct(malformed.path().string()), std::invalid_argument);
+	EXPECT_FALSE(table.Lookup(oldTriangle));
+	EXPECT_TRUE(table.Lookup(parsedTriangle));
+}
+
 TEST(HashTableTests, ReconstructingWithDifferentStlReplacesPreviousContents) {
 	TemporaryStlFile first(
 		"solid first\n  outer loop\n   vertex 0 0 0\n   vertex 1 0 0\n   vertex 0 1 0\n  endloop\nendsolid first\n");

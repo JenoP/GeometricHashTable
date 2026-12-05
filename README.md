@@ -63,6 +63,16 @@ The repository contains five Visual Studio projects. The workflow builds x64 Rel
 ## C++ API
 
 ```cpp
+#include <algorithm>
+#include <charconv>
+#include <cmath>
+#include <cstdint>
+#include <fstream>
+#include <stdexcept>
+#include <string>
+#include <string_view>
+#include <system_error>
+
 #include "GeometricHashTable/Triangle.h"
 #include "GeometricHashTable/HashTable.h"
 
@@ -81,6 +91,8 @@ Point3 parsedVertex;
 GetVertex("vertex 1.25 -2.5 3.75", parsedVertex);
 // parsedVertex == Point3{ 1.25, -2.5, 3.75 }
 ```
+
+The standard-library includes above are required because the current public headers use declarations they do not include themselves. Include `Triangle.h` before `HashTable.h`.
 
 `GetVertex()` requires a valid `Point3&` output argument. After confirming the `vertex` prefix, it parses three numeric fields with `std::from_chars`. A conversion error—including a malformed or missing coordinate and an out-of-range value—is reported as `std::runtime_error`. Numeric parsing is prefix-based: an incomplete exponent in the third coordinate (for example, `3e`) can be accepted as `3`, and text after the third parsed number is ignored; the same malformed token in an earlier coordinate can make the following conversion fail. Earlier output components may already have been assigned if a later conversion fails. Supply well-formed ASCII STL vertex lines; this parser is not a complete STL validator.
 
@@ -108,7 +120,16 @@ Run the GoogleTest executable directly:
 .\x64\Release\GeometricHashTable.Tests.exe
 ```
 
-The shared GoogleTest source contains 74 tests across point, triangle, parser, hash, and hash-table behavior. The coverage executable builds this same source, so code-coverage runs execute the same tests, including the requirement to normalize query triangles before lookup.
+The shared GoogleTest source contains 75 tests across five suites. The coverage executable builds this same source, so code-coverage runs execute the same tests, including the requirement to normalize query triangles before lookup.
+
+| Suite | Tests |
+|---|---:|
+| `Point3Tests` | 8 |
+| `TriangleTests` | 5 |
+| `VertexParsingTests` | 10 |
+| `HashTests` | 19 |
+| `HashTableTests` | 33 |
+| **Total** | **75** |
 
 The tests cover, among other cases:
 
@@ -125,7 +146,7 @@ The tests cover, among other cases:
 - empty, degenerate, duplicate, and colliding facets
 - the ordered-vertex comparison performed by `Lookup()` and the requirement to normalize query triangles
 - same-cell and adjacent-cell hash-table lookups, including coordinates differing by less than `1e-6` but quantizing differently
-- initial construction; same-file, different-file, and empty-file reconstruction; and preservation of existing data after a file-open failure
+- initial construction; same-file, different-file, and empty-file reconstruction; preservation of existing data after a file-open failure; and partial state after a malformed reconstruction
 - known and missing triangles in the included 100,000-facet STL fixture
 
 ## Benchmarks
@@ -191,7 +212,7 @@ The thresholds are configurable:
   -MinimumSourceBlockCoverage 90
 ```
 
-The coverage executable compiles the shared GoogleTest source and `HashTable.cpp` directly, ensuring the production implementation is included in the collected report. Reconstruction tests in the shared source exercise the clear-and-resize path, including repeated loads and empty input. The gate reports only the selected base-code files (`Hash.h`, `Triangle.h`, and `HashTable.cpp`); test harness and benchmark code are not the coverage target. Coverage percentages depend on compiler and instrumentation details; the generated XML report and script gate are authoritative. Re-run `Run-Coverage.ps1` after source or test changes rather than relying on previously recorded percentages.
+The coverage executable compiles the shared GoogleTest source and `HashTable.cpp` directly, ensuring the production implementation is included in the collected report. Reconstruction tests exercise clearing, repeated loads, empty input, preservation on file-open failure, and the partial table state left by a parse failure. The gate reports only the selected base-code files (`Hash.h`, `Triangle.h`, and `HashTable.cpp`); test harness and benchmark code are not the coverage target. Coverage percentages depend on compiler and instrumentation details; the generated XML report and script gate are authoritative. Re-run `Run-Coverage.ps1` after source or test changes rather than relying on previously recorded percentages.
 
 ## Known limitations and release readiness
 
@@ -199,8 +220,9 @@ The coverage executable compiles the shared GoogleTest source and `HashTable.cpp
 - **Use a nonzero table size.** A zero-sized table may be constructed with an empty file, but constructing non-empty input or calling `Lookup()` has no valid slot and is unsafe.
 - **Validate coordinates before loading.** Non-finite values and values whose scaled magnitude exceeds the `long long` range are not rejected by the parser, while quantization requires representable finite inputs.
 - **Account for direct-map collisions.** A colliding triangle is not retained, so lookup may return false for a triangle that appeared in the STL. Increase table size to reduce, not eliminate, this risk.
+- **Public headers are not self-contained.** Consumers must currently supply standard-library includes and include `Triangle.h` before `HashTable.h`; this is an avoidable integration burden for a reusable library.
 
-The table can be reconstructed from another STL, but release readiness is **conditional, not production-ready by default**. In addition to the limitations above, callers must normalize query triangles before lookup; this is easy to miss because triangle hashing itself is order-independent. Before release, either make this contract prominent in the public API or change the implementation to normalize queries, and resolve or explicitly accept the input-validation, zero-capacity, partial-reconstruction, and collision behaviors. Passing unit tests and the configured coverage threshold alone do not establish release readiness.
+The table can be reconstructed from another STL, but release readiness is **conditional, not production-ready by default**. In addition to the limitations above, callers must normalize query triangles before lookup; this is easy to miss because triangle hashing itself is order-independent. Before release, make public headers self-contained, clarify or enforce the query-normalization contract, and resolve or explicitly accept the input-validation, zero-capacity, partial-reconstruction, and collision behaviors. Passing unit tests and the configured coverage threshold alone do not establish release readiness.
 
 ## Continuous integration
 
