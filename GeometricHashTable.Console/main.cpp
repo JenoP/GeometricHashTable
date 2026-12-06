@@ -32,21 +32,15 @@ static Triangle GetTriangle(const std::string_view& triangleStr)
 	detail::ParseResult res = std::from_chars(triangleStr.data() + 2 * BRACE_LEN,
 		end, triangle[0].x);
 
-	auto* current = res.ptr;
-	auto skip = 0;
-
 	for (auto* val : { &triangle[0].y, &triangle[0].z, &triangle[1].x, &triangle[1].y,
 		               &triangle[1].z, &triangle[2].x, &triangle[2].y, &triangle[2].z })
 	{
-		while (!isdigit(*current++) && *current != '-')
+		while (!isdigit(*res.ptr) && *res.ptr != '-')
 		{
-			skip++;
+			res.ptr++;
 		}
 
-		res = std::from_chars(res.ptr + skip, end, *val);
-
-		current = res.ptr;
-		skip = 0;
+		res = std::from_chars(res.ptr, end, *val);
 	}
 
 	return triangle.GetNormalizedTriangle();

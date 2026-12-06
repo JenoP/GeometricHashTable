@@ -708,6 +708,28 @@ TEST(HashTableTests, OneBucketCollisionDoesNotRetainSecondTriangle) {
 	EXPECT_FALSE(table.Lookup(BuildTriangle(5, 5, 0, 6, 5, 0, 5, 6, 0)));
 }
 
+TEST(HashTableTests, ReconstructingOneBucketTableReplacesPreviousCollisionOccupant) {
+	TemporaryStlFile first(
+		"solid first\n"
+		" outer loop\n  vertex 0 0 0\n  vertex 1 0 0\n  vertex 0 1 0\n endloop\n"
+		"endsolid first\n");
+	TemporaryStlFile second(
+		"solid second\n"
+		" outer loop\n  vertex 5 5 0\n  vertex 6 5 0\n  vertex 5 6 0\n endloop\n"
+		"endsolid second\n");
+	HashTable table(1);
+	const Triangle firstTriangle = BuildTriangle(0, 0, 0, 1, 0, 0, 0, 1, 0);
+	const Triangle secondTriangle = BuildTriangle(5, 5, 0, 6, 5, 0, 5, 6, 0);
+
+	table.Construct(first.path().string());
+	ASSERT_TRUE(table.Lookup(firstTriangle));
+	EXPECT_FALSE(table.Lookup(secondTriangle));
+
+	table.Construct(second.path().string());
+	EXPECT_FALSE(table.Lookup(firstTriangle));
+	EXPECT_TRUE(table.Lookup(secondTriangle));
+}
+
 TEST(HashTableTests, DuplicateStlFacetsRemainLookupable) {
 	TemporaryStlFile file(
 		"solid duplicates\n"

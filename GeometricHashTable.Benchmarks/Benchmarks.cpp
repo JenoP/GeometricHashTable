@@ -437,9 +437,27 @@ void RunNegativeScientificLookupBenchmarks(std::size_t iterations)
 		negativeAdjacentCellMisses[2], iterations, false);
 }
 
+void RunCollisionLookupBenchmarks(std::size_t iterations)
+{
+	TemporaryStlFile file(
+		"solid collision\n"
+		" outer loop\n  vertex 0 0 0\n  vertex 1 0 0\n  vertex 0 1 0\n endloop\n"
+		" outer loop\n  vertex 5 5 0\n  vertex 6 5 0\n  vertex 5 6 0\n endloop\n"
+		"endsolid collision\n");
+	HashTable table(1);
+	table.Construct(file.path().string());
+
+	const Triangle retained = BuildTriangle(0, 0, 0, 1, 0, 0, 0, 1, 0);
+	const Triangle displaced = BuildTriangle(5, 5, 0, 6, 5, 0, 5, 6, 0);
+	std::cout << "\nDirect-map collision lookup validation (" << iterations << " iterations)\n";
+	RunLookupBenchmark("lookup-one-bucket-primary-hit", table, retained, iterations, true);
+	RunLookupBenchmark("lookup-one-bucket-displaced-miss", table, displaced, iterations, false);
+}
+
 int RunLookupBenchmarks(const BenchmarkOptions& options)
 {
 	RunNegativeScientificLookupBenchmarks(options.lookupIterations);
+	RunCollisionLookupBenchmarks(options.lookupIterations);
 
 	HashTable table(TABLE_SIZE);
 	table.Construct(options.stlPath.string());
@@ -489,11 +507,6 @@ int RunLookupBenchmarks(const BenchmarkOptions& options)
 		RunLookupBenchmark(knownName.c_str(), sizedTable, known,
 			options.lookupIterations, true);
 	}
-
-	HashTable collisionTable(1);
-	collisionTable.Construct(options.stlPath.string());
-	RunLookupBenchmark("lookup-one-bucket-collision", collisionTable, known,
-		options.lookupIterations, true);
 
 	std::uint64_t checksum = 0;
 	const auto start = Clock::now();

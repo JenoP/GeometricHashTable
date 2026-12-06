@@ -120,7 +120,7 @@ Run the GoogleTest executable directly:
 .\x64\Release\GeometricHashTable.Tests.exe
 ```
 
-The shared GoogleTest source contains 77 tests across five suites. The coverage executable builds this same source, so code-coverage runs execute the same tests, including negative scientific-notation parsing and negative-coordinate construction and lookup.
+The shared GoogleTest source contains 78 tests across five suites. The coverage executable builds this same source, so code-coverage runs execute the same tests, including negative scientific-notation parsing, negative-coordinate construction and lookup, and reconstruction of a one-bucket table after a collision.
 
 | Suite | Tests |
 |---|---:|
@@ -128,8 +128,8 @@ The shared GoogleTest source contains 77 tests across five suites. The coverage 
 | `TriangleTests` | 5 |
 | `VertexParsingTests` | 11 |
 | `HashTests` | 19 |
-| `HashTableTests` | 34 |
-| **Total** | **77** |
+| `HashTableTests` | 35 |
+| **Total** | **78** |
 
 The tests cover, among other cases:
 
@@ -147,7 +147,7 @@ The tests cover, among other cases:
 - empty, degenerate, duplicate, and colliding facets
 - the ordered-vertex comparison performed by `Lookup()` and the requirement to normalize query triangles
 - same-cell and adjacent-cell hash-table lookups, including coordinates differing by less than `1e-6` but quantizing differently
-- initial construction; same-file, different-file, and empty-file reconstruction; preservation of existing data after a file-open failure; and partial state after a malformed reconstruction
+- initial construction; same-file, different-file, and empty-file reconstruction; replacement of an occupied one-bucket slot; preservation of existing data after a file-open failure; and partial state after a malformed reconstruction
 - known and missing triangles in the included 100,000-facet STL fixture
 
 ## Benchmarks
@@ -180,12 +180,12 @@ Measured groups include:
 
 - fresh-table construction at 250k, 1m, and 4m buckets, plus repeated construction on a reused table
 - serial, parallel, and bulk slot initialization
-- exact and explicitly normalized reordered queries, negative scientific-notation STL construction with exact/same-cell hits and adjacent-cell misses along x, y, and z, same-quantized-cell hits, adjacent-cell misses, missing, mixed, randomized, and collision lookup workloads
+- exact and explicitly normalized reordered queries, negative scientific-notation STL construction with exact/same-cell hits and adjacent-cell misses along x, y, and z, same-quantized-cell hits, adjacent-cell misses, missing, mixed, randomized, and controlled direct-map collision hit/miss workloads
 - order-independent and winding-sensitive triangle hashes, plus point, quantization, mixer, and `GetVertex()` microbenchmarks for ordinary and negative scientific-notation coordinates
 - hash distribution across 4096 buckets
 - quantized-cell point ordering and explicit `GetNormalizedTriangle()` normalization microbenchmarks
 
-Lookup workloads validate expected results with checksums and fail the executable on a mismatch. The negative scientific-notation parser workload verifies the exact parsed coordinates before and after timing; its lookup workload checks exact and same-cell hits plus adjacent-cell misses on each axis. These cases specifically guard negative-coordinate parsing and the equality/hash contract. This executable is a benchmark smoke/correctness harness, not a separate unit-test project. Benchmark timings are observations, not asserted performance thresholds; run Release builds on a representative, otherwise-idle machine when comparing results.
+Lookup workloads validate expected results with checksums and fail the executable on a mismatch. The negative scientific-notation parser workload verifies the exact parsed coordinates before and after timing; its lookup workload checks exact and same-cell hits plus adjacent-cell misses on each axis. A controlled one-bucket fixture also verifies that the first triangle remains lookupable while a colliding second triangle is rejected. These correctness checks guard negative-coordinate parsing, the equality/hash contract, and the documented direct-map collision behavior. This executable is a benchmark smoke/correctness harness, not a separate unit-test project. Benchmark timings are observations, not asserted performance thresholds; run Release builds on a representative, otherwise-idle machine when comparing results.
 
 ## Code coverage
 
@@ -217,7 +217,7 @@ The coverage executable compiles the shared GoogleTest source and `HashTable.cpp
 
 ## Test review and next priorities
 
-The current validation set is broad for the library's present behavior: 77 unit tests cover the point, triangle, parser, hash, and hash-table contracts; benchmark workloads validate representative lookup results, including negative scientific-notation vertices; and CI runs both the unit suite and coverage gate. The unit suite was run during this review: **77 passed, 0 failed**.
+The current validation set is broad for the library's present behavior: 78 unit tests cover the point, triangle, parser, hash, and hash-table contracts; benchmark workloads validate representative lookup results, including negative scientific-notation vertices and direct-map collision hit/miss behavior; and CI runs both the unit suite and coverage gate. Verification after the latest changes: **78/78 unit tests passed**, the Release benchmark smoke workload passed, and the Debug coverage gate passed at **96.77% line coverage and 98.45% block coverage** overall.
 
 | Validation layer | Useful evidence | Not a substitute for |
 |---|---|---|
@@ -240,6 +240,7 @@ The highest-value additions to make with future production changes are:
 - **A malformed STL can leave a partial reconstruction.** The current table is reset after the file opens and facets are then loaded incrementally. If parsing fails partway through, prior contents have already been cleared and earlier facets from the new file may remain. A file-open failure occurs before reset and preserves the previous contents.
 - **Use a nonzero table size.** A zero-sized table may be constructed with an empty file, but constructing non-empty input or calling `Lookup()` has no valid slot and is unsafe.
 - **Validate coordinates before loading.** Non-finite values and values whose scaled magnitude exceeds the `long long` range are not rejected by the parser, while quantization requires representable finite inputs.
+- **Validate console triangle arguments.** `GetTriangle()` assumes the expected brace-delimited structure and does not bounds-check separator scanning, so malformed or truncated input is not robustly handled.
 - **Account for direct-map collisions.** A colliding triangle is not retained, so lookup may return false for a triangle that appeared in the STL. Increase table size to reduce, not eliminate, this risk.
 - **Public headers are not self-contained.** Consumers must currently supply standard-library includes and include `Triangle.h` before `HashTable.h`; this is an avoidable integration burden for a reusable library.
 
