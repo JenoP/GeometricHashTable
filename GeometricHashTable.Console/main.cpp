@@ -12,7 +12,6 @@ static constexpr auto CMD_LINE_USAGE_STR2 = "GeometricHashTable.exe wavy_surface
 static constexpr auto MAX_TRIANGLES = 1'000'000; // 1 Million
 
 static constexpr auto BRACE_LEN = 1; // Length of '{' or '}' character.
-static constexpr auto COMMA_LEN = 1; // Length of ',' character.
 
 
 static inline void PrintUsage()
@@ -27,12 +26,11 @@ static inline void PrintUsage()
 
 static Triangle GetTriangle(const std::string_view& triangleStr)
 {
-	detail::ParseResult res;
-	auto& start = res.ptr;
 	const auto end = triangleStr.data() + triangleStr.size();
 
 	Triangle triangle;
-	res = std::from_chars(triangleStr.data() + 2 * BRACE_LEN, end, triangle[0].x);
+	detail::ParseResult res = std::from_chars(triangleStr.data() + 2 * BRACE_LEN,
+		end, triangle[0].x);
 
 	auto* current = res.ptr;
 	auto skip = 0;
