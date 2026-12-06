@@ -235,17 +235,6 @@ The highest-value additions to make with future production changes are:
 4. **Consumer integration:** a console-process test for argument validation, parse failures, exit status, and a known hit/miss, along with a compile-only check that each public header works when included on its own.
 5. **Performance regression tracking:** if performance is a release requirement, record repeated Release measurements on controlled hardware and compare them to an agreed baseline; keep timing thresholds out of ordinary unit tests.
 
-## Known limitations and release readiness
-
-- **A malformed STL can leave a partial reconstruction.** The current table is reset after the file opens and facets are then loaded incrementally. If parsing fails partway through, prior contents have already been cleared and earlier facets from the new file may remain. A file-open failure occurs before reset and preserves the previous contents.
-- **Use a nonzero table size.** A zero-sized table may be constructed with an empty file, but constructing non-empty input or calling `Lookup()` has no valid slot and is unsafe.
-- **Validate coordinates before loading.** Non-finite values and values whose scaled magnitude exceeds the `long long` range are not rejected by the parser, while quantization requires representable finite inputs.
-- **Validate console triangle arguments.** `GetTriangle()` assumes the expected brace-delimited structure and does not bounds-check separator scanning, so malformed or truncated input is not robustly handled.
-- **Account for direct-map collisions.** A colliding triangle is not retained, so lookup may return false for a triangle that appeared in the STL. Increase table size to reduce, not eliminate, this risk.
-- **Public headers are not self-contained.** Consumers must currently supply standard-library includes and include `Triangle.h` before `HashTable.h`; this is an avoidable integration burden for a reusable library.
-
-The table can be reconstructed from another STL, but release readiness is **conditional, not production-ready by default**. In addition to the limitations above, callers must normalize query triangles before lookup; this is easy to miss because triangle hashing itself is order-independent. Before release, make public headers self-contained, clarify or enforce the query-normalization contract, and resolve or explicitly accept the input-validation, zero-capacity, partial-reconstruction, and collision behaviors. Passing unit tests and the configured coverage threshold alone do not establish release readiness.
-
 ## Continuous integration
 
 `.github/workflows/msbuild.yml` runs on pushes and pull requests to `master`. It:
