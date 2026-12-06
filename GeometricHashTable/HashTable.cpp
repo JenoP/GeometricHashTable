@@ -19,7 +19,7 @@ static inline uint32_t Hash(const Triangle& triangle, const uint32_t maxEntries)
 	return hashTriangle(triangle[0], triangle[1], triangle[2], maxEntries);
 }
 
-void HashTable::Construct(const std::string& stlFileStr)
+void HashTable::Construct(const std::string_view& stlFileStr)
 {
 	std::ifstream stlFileStream;
 	_Initialize(stlFileStr, stlFileStream);
@@ -35,12 +35,12 @@ void HashTable::Construct(const std::string& stlFileStr)
 	}
 }
 
-void HashTable::_Initialize(const std::string& stlFileStr, std::ifstream& stlFileStream)
+void HashTable::_Initialize(const std::string_view& stlFileStr, std::ifstream& stlFileStream)
 {
 	// Disable buffering to reduce memory overhead.
 	stlFileStream.rdbuf()->pubsetbuf(nullptr, 0);
 
-	stlFileStream.open(stlFileStr);
+	stlFileStream.open(stlFileStr.data());
 	if (!stlFileStream.is_open())
 	{
 		throw std::invalid_argument("Unable to open given STL file.");

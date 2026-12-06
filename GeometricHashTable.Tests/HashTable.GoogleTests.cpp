@@ -134,6 +134,12 @@ TEST(VertexParsingTests, AcceptsPositiveNegativeAndScientificCoordinates) {
 	EXPECT_EQ(point, scientific);
 }
 
+TEST(VertexParsingTests, ParsesNegativeScientificNotationCoordinates) {
+	Point3 point;
+	GetVertex("vertex -1.000000e+00 -2.500000e-01 3.750000e+00", point);
+	EXPECT_EQ(point, (Point3{ -1.0, -0.25, 3.75 }));
+}
+
 TEST(VertexParsingTests, RejectsLinesWithoutVertexPrefix) {
 	Point3 point;
 	EXPECT_THROW(GetVertex("facet normal 0 0 0", point), std::invalid_argument);
@@ -394,6 +400,39 @@ TEST(HashTableTests, SupportsNegativeCoordinatesAndDegenerateTriangles) {
 	table.Construct(file.path().string());
 	EXPECT_TRUE(table.Lookup(BuildTriangle(-3.5, -2.25, 1.125, -2.5, -2.25, 1.125, -3.5, -1.25, 1.125)));
 	EXPECT_TRUE(table.Lookup(BuildTriangle(0, 0, 0, 0, 0, 0, 0, 0, 0)));
+}
+
+TEST(HashTableTests, ConstructsAndLooksUpNegativeScientificNotationVertices) {
+	TemporaryStlFile file(
+		"solid negative_scientific\n"
+		" outer loop\n"
+		"  vertex -1.000000e+00 -2.000000e+00 -3.000000e+00\n"
+		"  vertex -1.500000e+00 -2.000000e+00 -3.000000e+00\n"
+		"  vertex -1.000000e+00 -2.500000e+00 -3.000000e+00\n"
+		" endloop\n"
+		"endsolid negative_scientific\n");
+
+	HashTable table(1'000'000);
+	table.Construct(file.path().string());
+
+	const Triangle exact = BuildTriangle(
+		-1.0, -2.0, -3.0,
+		-1.5, -2.0, -3.0,
+		-1.0, -2.5, -3.0);
+	const Triangle sameCell = BuildTriangle(
+		-1.0000001, -2.0000001, -3.0000001,
+		-1.5000001, -2.0000001, -3.0000001,
+		-1.0000001, -2.5000001, -3.0000001);
+	const std::array<Triangle, 3> adjacentCells = {{
+		BuildTriangle(-1.0000006, -2.0, -3.0, -1.5, -2.0, -3.0, -1.0, -2.5, -3.0),
+		BuildTriangle(-1.0, -2.0000006, -3.0, -1.5, -2.0, -3.0, -1.0, -2.5, -3.0),
+		BuildTriangle(-1.0, -2.0, -3.0000006, -1.5, -2.0, -3.0, -1.0, -2.5, -3.0)
+	}};
+
+	EXPECT_TRUE(table.Lookup(exact));
+	EXPECT_TRUE(table.Lookup(sameCell));
+	for (const Triangle& adjacentCell : adjacentCells)
+		EXPECT_FALSE(table.Lookup(adjacentCell));
 }
 
 TEST(HashTableTests, LoadsKnownTriangleAndCRLFFromWavyFixture) {

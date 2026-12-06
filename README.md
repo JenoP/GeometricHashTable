@@ -120,20 +120,21 @@ Run the GoogleTest executable directly:
 .\x64\Release\GeometricHashTable.Tests.exe
 ```
 
-The shared GoogleTest source contains 75 tests across five suites. The coverage executable builds this same source, so code-coverage runs execute the same tests, including the requirement to normalize query triangles before lookup.
+The shared GoogleTest source contains 77 tests across five suites. The coverage executable builds this same source, so code-coverage runs execute the same tests, including negative scientific-notation parsing and negative-coordinate construction and lookup.
 
 | Suite | Tests |
 |---|---:|
 | `Point3Tests` | 8 |
 | `TriangleTests` | 5 |
-| `VertexParsingTests` | 10 |
+| `VertexParsingTests` | 11 |
 | `HashTests` | 19 |
-| `HashTableTests` | 33 |
-| **Total** | **75** |
+| `HashTableTests` | 34 |
+| **Total** | **77** |
 
 The tests cover, among other cases:
 
-- positive, negative, scientific, CRLF, whitespace-formatted, and very small finite coordinates
+- positive, negative, negative scientific-notation (including `-1.000000e+00`), CRLF, whitespace-formatted, and very small finite coordinates
+- negative scientific-notation STL construction and lookup, including exact and same-cell hits plus adjacent-cell misses along each coordinate axis
 - parser prefix validation and the current behavior for malformed, missing, out-of-range, incomplete-exponent, trailing, and non-finite coordinate input
 - `GetVertex()` conversion errors for malformed, missing, and out-of-range coordinates, plus accepted numeric prefixes and ignored trailing tokens
 - point equality and lexicographic ordering by quantization cell
@@ -179,7 +180,7 @@ Measured groups include:
 
 - fresh-table construction at 250k, 1m, and 4m buckets, plus repeated construction on a reused table
 - serial, parallel, and bulk slot initialization
-- exact and explicitly normalized reordered queries, same-quantized-cell hits, adjacent-cell misses, missing, mixed, randomized, and collision lookup workloads
+- exact and explicitly normalized reordered queries, negative scientific-notation STL construction with exact/same-cell hits and adjacent-cell misses along x, y, and z, same-quantized-cell hits, adjacent-cell misses, missing, mixed, randomized, and collision lookup workloads
 - order-independent and winding-sensitive triangle hashes, plus point, quantization, mixer, and reference-based `GetVertex()` microbenchmarks
 - hash distribution across 4096 buckets
 - quantized-cell point ordering and explicit `GetNormalizedTriangle()` normalization microbenchmarks
@@ -212,11 +213,11 @@ The thresholds are configurable:
   -MinimumSourceBlockCoverage 90
 ```
 
-The coverage executable compiles the shared GoogleTest source and `HashTable.cpp` directly, ensuring the production implementation is included in the collected report. Reconstruction tests exercise clearing, repeated loads, empty input, preservation on file-open failure, and the partial table state left by a parse failure. The gate reports only the selected base-code files (`Hash.h`, `Triangle.h`, and `HashTable.cpp`); test harness and benchmark code are not the coverage target. Coverage percentages depend on compiler and instrumentation details; the generated XML report and script gate are authoritative. Re-run `Run-Coverage.ps1` after source or test changes rather than relying on previously recorded percentages.
+The coverage executable compiles the shared GoogleTest source and `HashTable.cpp` directly, ensuring the production implementation is included in the collected report. The shared tests cover negative scientific-notation parsing and STL construction, exact and same-cell negative-coordinate lookup, and adjacent-cell misses along x, y, and z, in addition to reconstruction behaviors such as clearing, repeated loads, empty input, preservation on file-open failure, and the partial table state left by a parse failure. The gate reports only the selected base-code files (`Hash.h`, `Triangle.h`, and `HashTable.cpp`); test harness and benchmark code are not the coverage target. Coverage percentages depend on compiler and instrumentation details; the generated XML report and script gate are authoritative. Re-run `Run-Coverage.ps1` after source or test changes rather than relying on previously recorded percentages.
 
 ## Test review and next priorities
 
-The current validation set is broad for the library's present behavior: 75 unit tests cover the point, triangle, parser, hash, and hash-table contracts; benchmark workloads validate representative lookup results; and CI runs both the unit suite and coverage gate. The unit suite was run during this review: **75 passed, 0 failed**.
+The current validation set is broad for the library's present behavior: 77 unit tests cover the point, triangle, parser, hash, and hash-table contracts; benchmark workloads validate representative lookup results, including negative scientific-notation vertices; and CI runs both the unit suite and coverage gate. The unit suite was run during this review: **77 passed, 0 failed**.
 
 | Validation layer | Useful evidence | Not a substitute for |
 |---|---|---|
@@ -224,7 +225,7 @@ The current validation set is broad for the library's present behavior: 75 unit 
 | Benchmark executable | Smoke-level correctness checks and repeatable observations of selected workloads | A statistically controlled performance baseline or a pass/fail performance threshold |
 | Coverage gate | Instrumented line and block execution for the selected library source files | Proof of correctness, test quality, or coverage of the console and benchmark applications |
 
-No additional unit, benchmark, or coverage project is added in this review: the existing suite already exercises the current library contracts extensively, and duplicating those cases would add maintenance without meaningful assurance. In particular, tests for safer behavior should be added alongside a production change that implements that behavior, rather than making the current unsafe or partial behavior look intentional.
+The negative-coordinate coverage now exercises exact and same-cell hits plus adjacent-cell misses independently on x, y, and z in the shared GoogleTest source (and therefore in the coverage executable). The benchmark adds the same negative-cell correctness matrix against a temporary STL fixture, using checksum-verified results. These are behavior checks, not performance thresholds; safer behavior should be tested alongside a production change that implements it, rather than making current unsafe or partial behavior look intentional.
 
 The highest-value additions to make with future production changes are:
 

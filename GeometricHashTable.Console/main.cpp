@@ -34,29 +34,27 @@ static Triangle GetTriangle(const std::string_view& triangleStr)
 	Triangle triangle;
 	res = std::from_chars(triangleStr.data() + 2 * BRACE_LEN, end, triangle[0].x);
 
-	for (auto* val : { &triangle[0].y, &triangle[0].z })
+	auto* current = res.ptr;
+	auto skip = 0;
+
+	for (auto* val : { &triangle[0].y, &triangle[0].z, &triangle[1].x, &triangle[1].y,
+		               &triangle[1].z, &triangle[2].x, &triangle[2].y, &triangle[2].z })
 	{
-		res = std::from_chars(res.ptr + COMMA_LEN, end, *val);
-	}
+		while (!isdigit(*current++) && *current != '-')
+		{
+			skip++;
+		}
 
-	res = std::from_chars(start + 2 * BRACE_LEN, end, triangle[1].x);
+		res = std::from_chars(res.ptr + skip, end, *val);
 
-	for (auto* val : { &triangle[1].y, &triangle[1].z })
-	{
-		res = std::from_chars(res.ptr + COMMA_LEN, end, *val);
-	}
-
-	res = std::from_chars(start + 2 * BRACE_LEN, end, triangle[2].x);
-
-	for (auto* val : { &triangle[2].y, &triangle[2].z })
-	{
-		res = std::from_chars(res.ptr + COMMA_LEN, end, *val);
+		current = res.ptr;
+		skip = 0;
 	}
 
 	return triangle.GetNormalizedTriangle();
 }
 
-static inline bool AreValidInputArgs(const std::string& stlFileStr)
+static inline bool AreValidInputArgs(const std::string_view& stlFileStr)
 {
 	return std::filesystem::exists(stlFileStr);
 }
@@ -75,7 +73,7 @@ int main(int argc, char* argv[])
 		std::ios_base::sync_with_stdio(false);
 		std::cin.tie(nullptr);
 
-		const auto& stlFileStr = argv[1];
+		std::string_view stlFileStr = (argc == 3 ? argv[1] : "");
 
 		if (argc != 3 || !AreValidInputArgs(stlFileStr))
 		{

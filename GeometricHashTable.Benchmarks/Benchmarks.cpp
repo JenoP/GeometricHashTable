@@ -16,6 +16,7 @@
 #include <stdexcept>
 #include <string>
 #include <string_view>
+#include <system_error>
 #include <tuple>
 #include <unordered_map>
 #include <vector>
@@ -44,6 +45,40 @@ struct BenchmarkOptions
 	std::size_t constructionIterations = 5;
 	std::size_t lookupIterations = 1'000'000;
 	std::filesystem::path stlPath;
+};
+
+class TemporaryStlFile
+{
+public:
+	explicit TemporaryStlFile(const std::string& contents)
+		: m_path(std::filesystem::temp_directory_path() /
+			("GeometricHashTable.Benchmarks." +
+				std::to_string(Clock::now().time_since_epoch().count()) + ".stl"))
+	{
+		std::ofstream file(m_path);
+		if (!file)
+			throw std::runtime_error("Unable to create temporary STL file for benchmark checks.");
+
+		file << contents;
+		if (!file)
+		{
+			file.close();
+			std::error_code error;
+			std::filesystem::remove(m_path, error);
+			throw std::runtime_error("Unable to write temporary STL file for benchmark checks.");
+		}
+	}
+
+	~TemporaryStlFile()
+	{
+		std::error_code error;
+		std::filesystem::remove(m_path, error);
+	}
+
+	const std::filesystem::path& path() const { return m_path; }
+
+private:
+	std::filesystem::path m_path;
 };
 
 Summary Summarize(std::vector<double> samples)
@@ -364,8 +399,48 @@ void RunRandomizedLookupBenchmark(const char* name, const HashTable& table,
 		<< 1'000'000'000.0 / nsPerLookup << " ops/sec\n";
 }
 
+void RunNegativeScientificLookupBenchmarks(std::size_t iterations)
+{
+	TemporaryStlFile file(
+		"solid negative_scientific\n"
+		" outer loop\n"
+		"  vertex -1.000000e+00 -2.000000e+00 -3.000000e+00\n"
+		"  vertex -1.500000e+00 -2.000000e+00 -3.000000e+00\n"
+		"  vertex -1.000000e+00 -2.500000e+00 -3.000000e+00\n"
+		" endloop\n"
+		"endsolid negative_scientific\n");
+	HashTable table(4'096);
+	table.Construct(file.path().string());
+
+	const Triangle negativeHit = BuildTriangle(
+		-1.0, -2.0, -3.0,
+		-1.5, -2.0, -3.0,
+		-1.0, -2.5, -3.0);
+	const Triangle negativeSameCellHit = BuildTriangle(
+		-1.0000001, -2.0000001, -3.0000001,
+		-1.5000001, -2.0000001, -3.0000001,
+		-1.0000001, -2.5000001, -3.0000001);
+	const std::array<Triangle, 3> negativeAdjacentCellMisses = {{
+		BuildTriangle(-1.0000006, -2.0, -3.0, -1.5, -2.0, -3.0, -1.0, -2.5, -3.0),
+		BuildTriangle(-1.0, -2.0000006, -3.0, -1.5, -2.0, -3.0, -1.0, -2.5, -3.0),
+		BuildTriangle(-1.0, -2.0, -3.0000006, -1.5, -2.0, -3.0, -1.0, -2.5, -3.0)
+	}};
+
+	std::cout << "\nNegative scientific-notation lookup validation (" << iterations << " iterations)\n";
+	RunLookupBenchmark("lookup-negative-scientific-hit", table, negativeHit, iterations, true);
+	RunLookupBenchmark("lookup-negative-same-cell-hit", table, negativeSameCellHit, iterations, true);
+	RunLookupBenchmark("lookup-negative-adjacent-x-miss", table,
+		negativeAdjacentCellMisses[0], iterations, false);
+	RunLookupBenchmark("lookup-negative-adjacent-y-miss", table,
+		negativeAdjacentCellMisses[1], iterations, false);
+	RunLookupBenchmark("lookup-negative-adjacent-z-miss", table,
+		negativeAdjacentCellMisses[2], iterations, false);
+}
+
 int RunLookupBenchmarks(const BenchmarkOptions& options)
 {
+	RunNegativeScientificLookupBenchmarks(options.lookupIterations);
+
 	HashTable table(TABLE_SIZE);
 	table.Construct(options.stlPath.string());
 
