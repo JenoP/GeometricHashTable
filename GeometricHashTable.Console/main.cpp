@@ -14,10 +14,20 @@ static constexpr auto MAX_TRIANGLES = 1'000'000; // 1 Million
 static constexpr auto BRACE_LEN = 1; // Length of '{' or '}' character.
 
 
+static inline bool AreValidInputArgs(const std::string_view& stlFileStr)
+{
+	return std::filesystem::exists(stlFileStr);
+}
+
 static inline void PrintUsage()
 {
 	std::cout << "Invalid input arguments. " << CMD_LINE_USAGE_STR1 << '\n' << '\n';
 	std::cout << "Example => " << "\"" << CMD_LINE_USAGE_STR2 << "\"" << '\n';
+}
+
+static inline bool IsDigitOrMinus(char c)
+{
+	return isdigit(c) || c == '-';
 }
 
 // Construct triangle from command line input.
@@ -35,7 +45,7 @@ static Triangle GetTriangle(const std::string_view& triangleStr)
 	for (auto* val : { &triangle[0].y, &triangle[0].z, &triangle[1].x, &triangle[1].y,
 		               &triangle[1].z, &triangle[2].x, &triangle[2].y, &triangle[2].z })
 	{
-		while (!isdigit(*res.ptr) && *res.ptr != '-')
+		while (!IsDigitOrMinus(*res.ptr))
 		{
 			res.ptr++;
 		}
@@ -46,15 +56,10 @@ static Triangle GetTriangle(const std::string_view& triangleStr)
 	return triangle.GetNormalizedTriangle();
 }
 
-static inline bool AreValidInputArgs(const std::string_view& stlFileStr)
+template<typename Duration, typename Start, typename Stop>
+static inline auto GetElapsedTime(const Start& start, const Stop& end)
 {
-	return std::filesystem::exists(stlFileStr);
-}
-
-template<typename T>
-static inline auto GetElapsedTime(const auto& start, const auto& end)
-{
-	return std::chrono::duration_cast<T>(end - start).count();
+	return std::chrono::duration_cast<Duration>(end - start).count();
 }
 
 
@@ -82,7 +87,7 @@ int main(int argc, char* argv[])
 		auto end = chrono::steady_clock::now();
 
 		auto elapsed = GetElapsedTime<chrono::milliseconds>(start, end);
-		std::cout << "Hash table construction time: " << elapsed << " MILLIsec" << '\n';
+		std::cout << "Hash table construction: " << elapsed << " MILLIsec" << '\n';
 
 		const auto triangle = GetTriangle(argv[2]);
 
@@ -93,7 +98,7 @@ int main(int argc, char* argv[])
 		std::cout << "Given triangle " << (triangleExists ? "" : "NOT ") << "exists." << '\n';
 
 		elapsed = GetElapsedTime<chrono::nanoseconds>(start, end);
-		std::cout << "Triangle lookup time: " << elapsed << " NANOsec" << '\n';
+		std::cout << "Triangle lookup: " << elapsed << " NANOsec" << '\n';
 
 		return EXIT_SUCCESS;
 	}

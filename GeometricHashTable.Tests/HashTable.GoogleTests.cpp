@@ -1,5 +1,6 @@
 #include <array>
 #include <chrono>
+#include <cmath>
 #include <cstdint>
 #include <filesystem>
 #include <fstream>
@@ -966,9 +967,22 @@ TEST(VertexParsingTests, AcceptsNumericPrefixAndIgnoresTrailingTokensAfterThirdC
 
 TEST(VertexParsingTests, CharacterizesNonFiniteCoordinateParsing) {
 	Point3 point;
-	EXPECT_NO_THROW(GetVertex("vertex nan 0 0", point));
-	EXPECT_NO_THROW(GetVertex("vertex 0 inf 0", point));
-	EXPECT_NO_THROW(GetVertex("vertex 0 0 -inf", point));
+	GetVertex("vertex nan 0 0", point);
+	EXPECT_TRUE(std::isnan(point.x));
+	EXPECT_DOUBLE_EQ(point.y, 0.0);
+	EXPECT_DOUBLE_EQ(point.z, 0.0);
+
+	GetVertex("vertex 0 inf 0", point);
+	EXPECT_DOUBLE_EQ(point.x, 0.0);
+	EXPECT_TRUE(std::isinf(point.y));
+	EXPECT_GT(point.y, 0.0);
+	EXPECT_DOUBLE_EQ(point.z, 0.0);
+
+	GetVertex("vertex 0 0 -inf", point);
+	EXPECT_DOUBLE_EQ(point.x, 0.0);
+	EXPECT_DOUBLE_EQ(point.y, 0.0);
+	EXPECT_TRUE(std::isinf(point.z));
+	EXPECT_LT(point.z, 0.0);
 }
 
 TEST(HashTests, QuantizationHandlesNegativeZeroAndExactToleranceBoundary) {
