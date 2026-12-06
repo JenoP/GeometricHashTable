@@ -137,7 +137,9 @@ TEST(VertexParsingTests, AcceptsPositiveNegativeAndScientificCoordinates) {
 TEST(VertexParsingTests, ParsesNegativeScientificNotationCoordinates) {
 	Point3 point;
 	GetVertex("vertex -1.000000e+00 -2.500000e-01 3.750000e+00", point);
-	EXPECT_EQ(point, (Point3{ -1.0, -0.25, 3.75 }));
+	EXPECT_DOUBLE_EQ(point.x, -1.0);
+	EXPECT_DOUBLE_EQ(point.y, -0.25);
+	EXPECT_DOUBLE_EQ(point.z, 3.75);
 }
 
 TEST(VertexParsingTests, RejectsLinesWithoutVertexPrefix) {

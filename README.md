@@ -181,11 +181,11 @@ Measured groups include:
 - fresh-table construction at 250k, 1m, and 4m buckets, plus repeated construction on a reused table
 - serial, parallel, and bulk slot initialization
 - exact and explicitly normalized reordered queries, negative scientific-notation STL construction with exact/same-cell hits and adjacent-cell misses along x, y, and z, same-quantized-cell hits, adjacent-cell misses, missing, mixed, randomized, and collision lookup workloads
-- order-independent and winding-sensitive triangle hashes, plus point, quantization, mixer, and reference-based `GetVertex()` microbenchmarks
+- order-independent and winding-sensitive triangle hashes, plus point, quantization, mixer, and `GetVertex()` microbenchmarks for ordinary and negative scientific-notation coordinates
 - hash distribution across 4096 buckets
 - quantized-cell point ordering and explicit `GetNormalizedTriangle()` normalization microbenchmarks
 
-Lookup workloads validate expected results with checksums and fail the executable on a mismatch. The same-cell and adjacent-cell cases specifically guard the equality/hash contract. This executable is a benchmark smoke/correctness harness, not a separate unit-test project. Benchmark timings are observations, not asserted performance thresholds; run Release builds on a representative, otherwise-idle machine when comparing results.
+Lookup workloads validate expected results with checksums and fail the executable on a mismatch. The negative scientific-notation parser workload verifies the exact parsed coordinates before and after timing; its lookup workload checks exact and same-cell hits plus adjacent-cell misses on each axis. These cases specifically guard negative-coordinate parsing and the equality/hash contract. This executable is a benchmark smoke/correctness harness, not a separate unit-test project. Benchmark timings are observations, not asserted performance thresholds; run Release builds on a representative, otherwise-idle machine when comparing results.
 
 ## Code coverage
 
@@ -225,7 +225,7 @@ The current validation set is broad for the library's present behavior: 77 unit 
 | Benchmark executable | Smoke-level correctness checks and repeatable observations of selected workloads | A statistically controlled performance baseline or a pass/fail performance threshold |
 | Coverage gate | Instrumented line and block execution for the selected library source files | Proof of correctness, test quality, or coverage of the console and benchmark applications |
 
-The negative-coordinate coverage now exercises exact and same-cell hits plus adjacent-cell misses independently on x, y, and z in the shared GoogleTest source (and therefore in the coverage executable). The benchmark adds the same negative-cell correctness matrix against a temporary STL fixture, using checksum-verified results. These are behavior checks, not performance thresholds; safer behavior should be tested alongside a production change that implements it, rather than making current unsafe or partial behavior look intentional.
+Negative-coordinate validation includes direct scientific-notation parsing, plus exact and same-cell lookup hits and adjacent-cell misses independently on x, y, and z in the shared GoogleTest source (and therefore in the coverage executable). The benchmark separately validates the parsed negative values and runs the same negative-cell lookup matrix against a temporary STL fixture with checksum-verified results. These are correctness checks, not performance thresholds; safer behavior should be tested alongside a production change that implements it, rather than making current unsafe or partial behavior look intentional.
 
 The highest-value additions to make with future production changes are:
 

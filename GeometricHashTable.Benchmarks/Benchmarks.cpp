@@ -676,6 +676,35 @@ void RunHashBenchmarks(std::size_t iterations)
 		<< " throughput=" << std::setprecision(2)
 		<< 1'000'000'000.0 / parserNs << " parses/sec"
 		<< " checksum=" << parserChecksum << '\n';
+
+	const std::string_view negativeScientificVertexLine(
+		"vertex -1.000000e+00 -2.500000e-01 -3.750000e+00");
+	Point3 parsedNegativePoint;
+	GetVertex(negativeScientificVertexLine, parsedNegativePoint);
+	if (parsedNegativePoint.x != -1.0 || parsedNegativePoint.y != -0.25 ||
+		parsedNegativePoint.z != -3.75)
+	{
+		throw std::runtime_error("Negative scientific-notation parser benchmark validation failed.");
+	}
+
+	const auto negativeParserStart = Clock::now();
+	for (std::size_t index = 0; index < iterations; ++index)
+		GetVertex(negativeScientificVertexLine, parsedNegativePoint);
+	const auto negativeParserEnd = Clock::now();
+	if (parsedNegativePoint.x != -1.0 || parsedNegativePoint.y != -0.25 ||
+		parsedNegativePoint.z != -3.75)
+	{
+		throw std::runtime_error("Negative scientific-notation parser benchmark result mismatch.");
+	}
+	const double negativeParserNs = std::chrono::duration_cast<Duration>(
+		negativeParserEnd - negativeParserStart).count() / static_cast<double>(iterations);
+
+	std::cout << std::left << std::setw(34) << "GetVertex-negative-scientific"
+		<< std::right << std::fixed << std::setprecision(3)
+		<< " time=" << negativeParserNs << " ns/op"
+		<< " throughput=" << std::setprecision(2)
+		<< 1'000'000'000.0 / negativeParserNs << " parses/sec"
+		<< " checksum=" << hashPoint(parsedNegativePoint, detail::EPSILON) << '\n';
 }
 
 void RunTriangleHashDistributionBenchmark(std::size_t iterations)
