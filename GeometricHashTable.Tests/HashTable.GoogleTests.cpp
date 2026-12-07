@@ -187,6 +187,47 @@ TEST(ConsoleTests, ParsesScientificNotationAndNormalizesQueryVertices) {
 	EXPECT_NE(result.standardOutput.find("Given triangle exists."), std::string::npos);
 }
 
+TEST(ConsoleTests, NegativeCoordinatesRespectQuantizedLookupTolerance) {
+	TemporaryStlFile file(
+		"solid console_negative_boundary\n"
+		" outer loop\n"
+		"  vertex -1.0 -2.0 -3.0\n"
+		"  vertex -1.5 -2.0 -3.0\n"
+		"  vertex -1.0 -2.5 -3.0\n"
+		" endloop\n"
+		"endsolid console_negative_boundary\n");
+
+	const ConsoleResult inside = RunConsole({
+		"GeometricHashTable.exe", file.path().string(),
+		"{{-1.0000004,-2.0000004,-3.0000004}{-1.5000004,-2.0,-3.0}{-1.0,-2.5000004,-3.0}}" });
+	EXPECT_EQ(inside.exitCode, EXIT_SUCCESS);
+	EXPECT_NE(inside.standardOutput.find("Given triangle exists."), std::string::npos);
+
+	const ConsoleResult outside = RunConsole({
+		"GeometricHashTable.exe", file.path().string(),
+		"{{-1.0000006,-2.0,-3.0}{-1.5,-2.0,-3.0}{-1.0,-2.5,-3.0}}" });
+	EXPECT_EQ(outside.exitCode, EXIT_SUCCESS);
+	EXPECT_NE(outside.standardOutput.find("Given triangle NOT exists."), std::string::npos);
+}
+
+TEST(ConsoleTests, SignedQueryCoordinatesIncludeNegativeZeroAndLeadingPlus) {
+	TemporaryStlFile file(
+		"solid console_signed\n"
+		" outer loop\n"
+		"  vertex 0 0 0\n"
+		"  vertex 1 0 0\n"
+		"  vertex 0 1 0\n"
+		" endloop\n"
+		"endsolid console_signed\n");
+
+	const ConsoleResult result = RunConsole({
+		"GeometricHashTable.exe", file.path().string(),
+		"{{-0.0,+0.0,-0.0}{+1.0,-0.0,+0.0}{-0.0,+1.0,-0.0}}" });
+
+	EXPECT_EQ(result.exitCode, EXIT_SUCCESS);
+	EXPECT_NE(result.standardOutput.find("Given triangle exists."), std::string::npos);
+}
+
 TEST(ConsoleTests, ReportsQueryConversionExceptionAndReturnsFailure) {
 	TemporaryStlFile file("solid empty\nendsolid empty\n");
 	const ConsoleResult result = RunConsole({
