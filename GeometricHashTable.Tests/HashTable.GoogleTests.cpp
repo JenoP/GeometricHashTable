@@ -1171,6 +1171,23 @@ TEST(HashTests, CustomToleranceSeparatesAndGroupsCoordinatesDeterministically) {
 	EXPECT_NE(hashPoint(fineA, 1e-6), hashPoint(fineB, 1e-6));
 }
 
+TEST(HashTests, CustomToleranceTriangleHashPreservesSameCellAndPermutationInvariants) {
+	constexpr double tolerance = 1e-2;
+	constexpr std::uint32_t tableSize = 4093;
+	const Point3 a{ 1.001, -2.001, 3.001 };
+	const Point3 b{ 4.001, 5.001, -6.001 };
+	const Point3 c{ -7.001, 8.001, 9.001 };
+	const Point3 sameCellA{ 1.002, -2.002, 3.002 };
+	const Point3 sameCellB{ 4.002, 5.002, -6.002 };
+	const Point3 sameCellC{ -7.002, 8.002, 9.002 };
+
+	const std::uint32_t expected = hashTriangle(a, b, c, tableSize, tolerance);
+	EXPECT_EQ(expected, hashTriangle(b, c, a, tableSize, tolerance));
+	EXPECT_EQ(expected, hashTriangle(c, a, b, tableSize, tolerance));
+	EXPECT_EQ(expected, hashTriangle(sameCellA, sameCellB, sameCellC, tableSize, tolerance));
+	EXPECT_LT(expected, tableSize);
+}
+
 TEST(HashTests, ZeroTableSizeAndRepeatedPointsHaveStableHashes) {
 	const Point3 origin;
 	EXPECT_EQ(hashTriangle(origin, origin, origin, 0), 0u);

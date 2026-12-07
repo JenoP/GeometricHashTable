@@ -91,13 +91,12 @@ inline void GetVertex(const std::string_view& vertexStr, Point3& vertex)
 		throw std::invalid_argument("vertex not found.");
 	}
 
-	const auto end = vertexStr.data() + vertexStr.size();
+	ParseResult res;
+	res.ptr = vertexStr.data() + VERTEX_LEN;
 
-	ParseResult res = std::from_chars(vertexStr.data() + VERTEX_LEN + WHITESPACE_LEN,
-		end, vertex.x);
-
-	for (auto* vertex : { &vertex.y, &vertex.z })
+	for (auto* vertex : { &vertex.x, &vertex.y, &vertex.z })
 	{
-		res = std::from_chars(res.ptr + WHITESPACE_LEN, end, *vertex);
+		res = std::from_chars(res.ptr + WHITESPACE_LEN,
+			vertexStr.data() + vertexStr.size(), *vertex);
 	}
 }

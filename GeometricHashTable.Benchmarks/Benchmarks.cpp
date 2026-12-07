@@ -588,6 +588,41 @@ void RunHashBenchmarks(std::size_t iterations)
 		<< 1'000'000'000.0 / orderIndependentNs << " hashes/sec"
 		<< " checksum=" << orderIndependentChecksum << '\n';
 
+	constexpr double customTolerance = 1e-2;
+	const Point3 customA{ 1.001, -2.001, 3.001 };
+	const Point3 customB{ 4.001, 5.001, -6.001 };
+	const Point3 customC{ -7.001, 8.001, 9.001 };
+	const Point3 sameCellA{ 1.002, -2.002, 3.002 };
+	const Point3 sameCellB{ 4.002, 5.002, -6.002 };
+	const Point3 sameCellC{ -7.002, 8.002, 9.002 };
+	const std::uint32_t expectedCustomHash = hashTriangle(
+		customA, customB, customC, TABLE_SIZE, customTolerance, true);
+	if (expectedCustomHash != hashTriangle(customB, customC, customA,
+		TABLE_SIZE, customTolerance, true) ||
+		expectedCustomHash != hashTriangle(sameCellA, sameCellB, sameCellC,
+			TABLE_SIZE, customTolerance, true))
+	{
+		throw std::runtime_error("Custom-tolerance triangle hash benchmark validation failed.");
+	}
+
+	std::uint64_t customToleranceChecksum = 0;
+	const auto customToleranceStart = Clock::now();
+	for (std::size_t index = 0; index < iterations; ++index)
+		customToleranceChecksum += hashTriangle(customA, customB, customC,
+			TABLE_SIZE, customTolerance, true);
+	const auto customToleranceEnd = Clock::now();
+	const double customToleranceNs = std::chrono::duration_cast<Duration>(
+		customToleranceEnd - customToleranceStart).count() / static_cast<double>(iterations);
+	if (customToleranceChecksum != static_cast<std::uint64_t>(expectedCustomHash) * iterations)
+		throw std::runtime_error("Custom-tolerance triangle hash benchmark checksum mismatch.");
+
+	std::cout << std::left << std::setw(34) << "hashTriangle-custom-tolerance"
+		<< std::right << std::fixed << std::setprecision(3)
+		<< " time=" << customToleranceNs << " ns/op"
+		<< " throughput=" << std::setprecision(2)
+		<< 1'000'000'000.0 / customToleranceNs << " hashes/sec"
+		<< " checksum=" << customToleranceChecksum << '\n';
+
 	std::uint64_t windingSensitiveChecksum = 0;
 	const auto windingSensitiveStart = Clock::now();
 	for (std::size_t index = 0; index < iterations; ++index)
