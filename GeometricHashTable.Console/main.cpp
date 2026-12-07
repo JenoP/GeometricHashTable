@@ -11,8 +11,6 @@ static constexpr auto CMD_LINE_USAGE_STR2 = "GeometricHashTable.exe wavy_surface
 
 static constexpr auto MAX_TRIANGLES = 1'000'000; // 1 Million.
 
-static constexpr auto BRACE_LEN = 1; // Length of single brace character.
-
 
 static inline bool AreValidInputArgs(const std::string_view& stlFileStr)
 {
@@ -27,7 +25,7 @@ static inline void PrintUsage()
 
 static inline bool IsDigitOrMinus(char c)
 {
-	// Treat '-' as part of a signed number.
+	// Treat minus sign ('-') as part of a signed number.
 
 	return isdigit(c) || c == '-';
 }
@@ -36,23 +34,23 @@ static inline bool IsDigitOrMinus(char c)
 // Example command line input below.
 // "{{0.000e+00,0.000e+00,0.000e+00}{1.000e+00,1.000e+00,6.646931e-01}{0.0000e+00,1.00e+00,0.000e+00}}"
 
-static Triangle GetTriangle(const std::string_view& triangleStr)
+static inline Triangle GetTriangle(const std::string_view& triangleStr)
 {
-	const auto end = triangleStr.data() + triangleStr.size();
-
 	Triangle triangle;
-	detail::ParseResult res = std::from_chars(triangleStr.data() + 2 * BRACE_LEN,
-		end, triangle[0].x);
 
-	for (auto* vertex : { &triangle[0].y, &triangle[0].z, &triangle[1].x, &triangle[1].y,
-		                  &triangle[1].z, &triangle[2].x, &triangle[2].y, &triangle[2].z })
+	detail::ParseResult res;
+	res.ptr = triangleStr.data();
+
+	for (auto* vertex : { &triangle[0].x, &triangle[0].y, &triangle[0].z,
+						  &triangle[1].x, &triangle[1].y, &triangle[1].z,
+		                  &triangle[2].x, &triangle[2].y, &triangle[2].z })
 	{
 		while (!IsDigitOrMinus(*res.ptr))
 		{
 			res.ptr++;
 		}
 
-		res = std::from_chars(res.ptr, end, *vertex);
+		res = std::from_chars(res.ptr, triangleStr.data() + triangleStr.size(), *vertex);
 	}
 
 	return triangle.GetNormalizedTriangle();

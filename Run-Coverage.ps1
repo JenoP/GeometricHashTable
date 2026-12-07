@@ -75,10 +75,12 @@ if (-not (Test-Path $Output)) {
 $expectedSourcePaths = @(
 	(Join-Path $PSScriptRoot "GeometricHashTable\HashTable.cpp"),
 	(Join-Path $PSScriptRoot "GeometricHashTable\Hash.h"),
-	(Join-Path $PSScriptRoot "GeometricHashTable\Triangle.h")
+	(Join-Path $PSScriptRoot "GeometricHashTable\Triangle.h"),
+	(Join-Path $PSScriptRoot "GeometricHashTable.Console\main.cpp")
 ) | ForEach-Object { [System.IO.Path]::GetFullPath($_) }
 $coveredSourcePaths = @{}
 $coveredHashTableFunctions = @{}
+$coveredConsoleEntryPoint = $false
 
 $coverageTotals = [ordered]@{
 	LinesCovered = [long]0
@@ -142,6 +144,11 @@ foreach ($module in @($coverageReport.results.modules.module)) {
 				}
 			}
 		}
+		if ($sourcePath -eq $expectedSourcePaths[3]) {
+			$coveredConsoleEntryPoint = @($sourceFunctions | Where-Object {
+				$_.GetAttribute("name") -eq "GeometricHashTableConsoleMain"
+			}).Count -gt 0
+		}
 
 		$fileTotals = [ordered]@{
 			LinesCovered = [long]0
@@ -174,17 +181,20 @@ foreach ($module in @($coverageReport.results.modules.module)) {
 }
 
 if ($sourceSummaries.Count -eq 0) {
-	throw "The coverage report contains no instrumented base-code source files."
+	throw "The coverage report contains no instrumented production source files."
 }
 
 $missingSourcePaths = @($expectedSourcePaths | Where-Object { -not $coveredSourcePaths.ContainsKey($_) })
 if ($missingSourcePaths.Count -gt 0) {
-	throw "Coverage report is missing expected base-code sources: $($missingSourcePaths -join ', ')"
+	throw "Coverage report is missing expected production sources: $($missingSourcePaths -join ', ')"
 }
 $expectedHashTableFunctions = @("Construct", "_Initialize", "_ConstructTriangle", "Lookup")
 $missingHashTableFunctions = @($expectedHashTableFunctions | Where-Object { -not $coveredHashTableFunctions.ContainsKey($_) })
 if ($missingHashTableFunctions.Count -gt 0) {
 	throw "Coverage report is missing HashTable functions: $($missingHashTableFunctions -join ', '). Use an unoptimized Debug coverage build."
+}
+if (-not $coveredConsoleEntryPoint) {
+	throw "Coverage report is missing GeometricHashTableConsoleMain from GeometricHashTable.Console\main.cpp."
 }
 
 function Get-CoveragePercent([long]$covered, [long]$partial, [long]$missed) {
@@ -204,7 +214,7 @@ function Get-BlockCoveragePercent([long]$covered, [long]$missed) {
 }
 
 Write-Host ""
-Write-Host "Base code coverage summary"
+Write-Host "Production code coverage summary"
 $linePercent = Get-CoveragePercent $coverageTotals.LinesCovered $coverageTotals.LinesPartial $coverageTotals.LinesMissed
 $blockPercent = Get-BlockCoveragePercent $coverageTotals.BlocksCovered $coverageTotals.BlocksMissed
 Write-Host ("Overall: {0:N2}% lines ({1} covered, {2} partial, {3} missed); {4:N2}% blocks ({5} covered, {6} missed); {7} functions" -f `

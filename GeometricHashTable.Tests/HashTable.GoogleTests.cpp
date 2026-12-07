@@ -2,11 +2,15 @@
 #include <chrono>
 #include <cmath>
 #include <cstdint>
+#include <cstdlib>
 #include <filesystem>
 #include <fstream>
+#include <iostream>
 #include <limits>
+#include <sstream>
 #include <string>
 #include <system_error>
+#include <vector>
 
 #include <gtest/gtest.h>
 
@@ -14,7 +18,33 @@
 #include "../GeometricHashTable/Hash.h"
 #include "../GeometricHashTable/HashTable.h"
 
+int GeometricHashTableConsoleMain(int argc, char* argv[]);
+
 namespace {
+
+struct ConsoleResult {
+	int exitCode;
+	std::string standardOutput;
+	std::string standardError;
+};
+
+ConsoleResult RunConsole(const std::vector<std::string>& arguments) {
+	std::vector<char*> argv;
+	argv.reserve(arguments.size());
+	for (const std::string& argument : arguments)
+		argv.push_back(const_cast<char*>(argument.c_str()));
+
+	std::ostringstream standardOutput;
+	std::ostringstream standardError;
+	std::streambuf* previousOutput = std::cout.rdbuf(standardOutput.rdbuf());
+	std::streambuf* previousError = std::cerr.rdbuf(standardError.rdbuf());
+	const int exitCode = GeometricHashTableConsoleMain(
+		static_cast<int>(argv.size()), argv.data());
+	std::cout.rdbuf(previousOutput);
+	std::cerr.rdbuf(previousError);
+
+	return { exitCode, standardOutput.str(), standardError.str() };
+}
 
 class TemporaryStlFile {
 public:
@@ -76,6 +106,97 @@ std::filesystem::path WavySurfacePath() {
 }
 
 } // namespace
+
+TEST(ConsoleTests, InvalidArgumentCountsAndMissingFilesShowUsageAndFail) {
+	const ConsoleResult noArguments = RunConsole({ "GeometricHashTable.exe" });
+	EXPECT_EQ(noArguments.exitCode, EXIT_FAILURE);
+	EXPECT_NE(noArguments.standardOutput.find("Invalid input arguments."), std::string::npos);
+	EXPECT_NE(noArguments.standardOutput.find("Usage => GeometricHashTable.exe"), std::string::npos);
+
+	const ConsoleResult missingTriangle = RunConsole({
+		"GeometricHashTable.exe", "existing.stl" });
+	EXPECT_EQ(missingTriangle.exitCode, EXIT_FAILURE);
+	EXPECT_NE(missingTriangle.standardOutput.find("Invalid input arguments."), std::string::npos);
+
+	const ConsoleResult missingFile = RunConsole({
+		"GeometricHashTable.exe", "missing-console-test.stl", "{{0,0,0}{1,0,0}{0,1,0}}" });
+	EXPECT_EQ(missingFile.exitCode, EXIT_FAILURE);
+	EXPECT_NE(missingFile.standardOutput.find("Invalid input arguments."), std::string::npos);
+
+	const ConsoleResult extraArgument = RunConsole({
+		"GeometricHashTable.exe", "existing.stl", "{{0,0,0}{1,0,0}{0,1,0}}", "unexpected" });
+	EXPECT_EQ(extraArgument.exitCode, EXIT_FAILURE);
+	EXPECT_NE(extraArgument.standardOutput.find("Invalid input arguments."), std::string::npos);
+}
+
+TEST(ConsoleTests, ValidArgumentsReportSuccessfulTriangleLookup) {
+	TemporaryStlFile file(
+		"solid console_hit\n"
+		" outer loop\n  vertex -1 0 0\n  vertex 0 0 0\n  vertex 0 1 0\n endloop\n"
+		"endsolid console_hit\n");
+	const ConsoleResult result = RunConsole({
+		"GeometricHashTable.exe", file.path().string(), "{{-1,0,0}{0,0,0}{0,1,0}}" });
+
+	EXPECT_EQ(result.exitCode, EXIT_SUCCESS);
+	EXPECT_NE(result.standardOutput.find("Hash table construction:"), std::string::npos);
+	EXPECT_NE(result.standardOutput.find("Given triangle exists."), std::string::npos);
+	EXPECT_NE(result.standardOutput.find("Triangle lookup:"), std::string::npos);
+	EXPECT_TRUE(result.standardError.empty());
+}
+
+TEST(ConsoleTests, ValidArgumentsReportMissingTriangle) {
+	TemporaryStlFile file(
+		"solid console_miss\n"
+		" outer loop\n  vertex 0 0 0\n  vertex 1 0 0\n  vertex 0 1 0\n endloop\n"
+		"endsolid console_miss\n");
+	const ConsoleResult result = RunConsole({
+		"GeometricHashTable.exe", file.path().string(), "{{5,5,5}{6,5,5}{5,6,5}}" });
+
+	EXPECT_EQ(result.exitCode, EXIT_SUCCESS);
+	EXPECT_NE(result.standardOutput.find("Given triangle NOT exists."), std::string::npos);
+	EXPECT_TRUE(result.standardError.empty());
+}
+
+TEST(ConsoleTests, ReportsConstructionExceptionsAndReturnsFailure) {
+	TemporaryStlFile malformed(
+		"solid malformed_console\n"
+		" outer loop\n  vertex 0 0 0\n  vertex 1 0 0\n  invalid 0 1 0\n endloop\n"
+		"endsolid malformed_console\n");
+	const ConsoleResult result = RunConsole({
+		"GeometricHashTable.exe", malformed.path().string(), "{{0,0,0}{1,0,0}{0,1,0}}" });
+
+	EXPECT_EQ(result.exitCode, EXIT_FAILURE);
+	EXPECT_NE(result.standardError.find("Exception: vertex not found."), std::string::npos);
+	EXPECT_EQ(result.standardOutput.find("Given triangle"), std::string::npos);
+}
+
+TEST(ConsoleTests, ParsesScientificNotationAndNormalizesQueryVertices) {
+	TemporaryStlFile file(
+		"solid console_scientific\n"
+		" outer loop\n"
+		"  vertex -1.25 -2.5 -3.75\n"
+		"  vertex 0.5 -2.5 -3.75\n"
+		"  vertex -1.25 0.25 -3.75\n"
+		" endloop\n"
+		"endsolid console_scientific\n");
+	const ConsoleResult result = RunConsole({
+		"GeometricHashTable.exe", file.path().string(),
+		"{{5.0e-1,-2.5,-3.75}{-1.25e+0,-2.5e0,-3.75}{-1.25,2.5e-1,-3.75}}" });
+
+	EXPECT_EQ(result.exitCode, EXIT_SUCCESS);
+	EXPECT_NE(result.standardOutput.find("Given triangle exists."), std::string::npos);
+}
+
+TEST(ConsoleTests, ReportsQueryConversionExceptionAndReturnsFailure) {
+	TemporaryStlFile file("solid empty\nendsolid empty\n");
+	const ConsoleResult result = RunConsole({
+		"GeometricHashTable.exe", file.path().string(), "{{-,0,0}{1,0,0}{0,1,0}}" });
+
+	EXPECT_EQ(result.exitCode, EXIT_FAILURE);
+	EXPECT_NE(result.standardError.find("Exception:"), std::string::npos);
+	EXPECT_NE(result.standardOutput.find("Hash table construction:"), std::string::npos);
+	EXPECT_EQ(result.standardOutput.find("Given triangle"), std::string::npos);
+}
 
 TEST(Point3Tests, DefaultAndQuantizedCellEquality) {
 	const Point3 origin;

@@ -1,4 +1,4 @@
-<?xml version="1.0" encoding="utf-8"?>
+﻿<?xml version="1.0" encoding="utf-8"?>
 <Project DefaultTargets="Build" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
   <ItemGroup Label="ProjectConfigurations">
     <ProjectConfiguration Include="Debug|Win32">
@@ -82,6 +82,10 @@
   <ItemGroup>
     <ClCompile Include="..\GeometricHashTable.Tests\HashTable.GoogleTests.cpp" />
     <ClCompile Include="..\GeometricHashTable\HashTable.cpp" />
+    <ClCompile Include="..\GeometricHashTable.Console\main.cpp">
+      <PreprocessorDefinitions>main=GeometricHashTableConsoleMain;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <AdditionalIncludeDirectories>$(ProjectDir)..\GeometricHashTable;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="..\GeometricHashTable\Hash.h" />

@@ -10,9 +10,9 @@ The hash is **not collision-free**. Each triangle maps to one slot, and a slot a
 |---|---|
 | `GeometricHashTable` | Static library containing STL construction, hashing, point/triangle types, and lookup |
 | `GeometricHashTable.Console` | Command-line application for querying an STL file |
-| `GeometricHashTable.Tests` | GoogleTest suite for parsing, hashing, normalization, reconstruction, collision, and lookup behavior |
+| `GeometricHashTable.Tests` | GoogleTest suite for console entry-point, parsing, hashing, normalization, reconstruction, collision, and lookup behavior |
 | `GeometricHashTable.Benchmarks` | Release-oriented construction, lookup, initialization, hash, and distribution benchmarks |
-| `GeometricHashTable.Coverage` | Instrumented executable that runs the shared GoogleTest source under Microsoft Code Coverage |
+| `GeometricHashTable.Coverage` | Instrumented executable that runs the shared GoogleTest source and console entry point under Microsoft Code Coverage |
 
 ## How it works
 
@@ -120,16 +120,17 @@ Run the GoogleTest executable directly:
 .\x64\Release\GeometricHashTable.Tests.exe
 ```
 
-The shared GoogleTest source contains 78 tests across five suites. The coverage executable builds this same source, so code-coverage runs execute the same tests, including negative scientific-notation parsing, negative-coordinate construction and lookup, and reconstruction of a one-bucket table after a collision.
+The shared GoogleTest source contains 84 tests across six suites. The unit-test and coverage projects compile the console `main.cpp` with its entry point renamed, allowing the actual command-line orchestration to be exercised in-process while keeping the production console target unchanged. Coverage runs execute the same tests against instrumented library and console source.
 
 | Suite | Tests |
 |---|---:|
+| `ConsoleTests` | 6 |
 | `Point3Tests` | 8 |
 | `TriangleTests` | 5 |
 | `VertexParsingTests` | 11 |
 | `HashTests` | 19 |
 | `HashTableTests` | 35 |
-| **Total** | **78** |
+| **Total** | **84** |
 
 The tests cover, among other cases:
 
@@ -149,6 +150,9 @@ The tests cover, among other cases:
 - same-cell and adjacent-cell hash-table lookups, including coordinates differing by less than `1e-6` but quantizing differently
 - initial construction; same-file, different-file, and empty-file reconstruction; replacement of an occupied one-bucket slot; preservation of existing data after a file-open failure; and partial state after a malformed reconstruction
 - known and missing triangles in the included 100,000-facet STL fixture
+- console entry-point argument-count, extra-argument and missing-file handling; successful hit/miss output and exit codes; STL construction errors; scientific-notation query parsing with vertex normalization; and a bounded malformed numeric token that reaches the query-conversion exception handler
+
+The console tests invoke the real entry-point function in-process; they do not spawn the built executable or test operating-system shell quoting. Empty or unterminated triangle strings are not passed to the current parser because its scan has no end-of-input bound; add those cases after that production behavior is hardened.
 
 ## Benchmarks
 
@@ -213,27 +217,39 @@ The thresholds are configurable:
   -MinimumSourceBlockCoverage 90
 ```
 
-The coverage executable compiles the shared GoogleTest source and `HashTable.cpp` directly, ensuring the production implementation is included in the collected report. The shared tests cover negative scientific-notation parsing and STL construction, exact and same-cell negative-coordinate lookup, and adjacent-cell misses along x, y, and z, in addition to reconstruction behaviors such as clearing, repeated loads, empty input, preservation on file-open failure, and the partial table state left by a parse failure. The gate reports only the selected base-code files (`Hash.h`, `Triangle.h`, and `HashTable.cpp`); test harness and benchmark code are not the coverage target. Coverage percentages depend on compiler and instrumentation details; the generated XML report and script gate are authoritative. Re-run `Run-Coverage.ps1` after source or test changes rather than relying on previously recorded percentages.
+The coverage executable compiles the shared GoogleTest source, `HashTable.cpp`, and the console `main.cpp` entry point (renamed for the test executable), ensuring both the production library and console orchestration are instrumented. The same suite exercises console argument validation, successful hit/miss reporting, construction-error handling, negative scientific-notation parsing and STL construction, quantized lookups, and reconstruction behavior. The gate reports the selected production sources (`Hash.h`, `Triangle.h`, `HashTable.cpp`, and `GeometricHashTable.Console/main.cpp`); test harness and benchmark code are not the coverage target. Coverage percentages depend on compiler and instrumentation details; the generated XML report and script gate are authoritative. Re-run `Run-Coverage.ps1` after source or test changes rather than relying on previously recorded percentages.
 
-## Test review and next priorities
+## Validation status and release readiness
 
-The current validation set is broad for the library's present behavior: 78 unit tests cover the point, triangle, parser, hash, and hash-table contracts; benchmark workloads validate representative lookup results, including negative scientific-notation vertices and direct-map collision hit/miss behavior; and CI runs both the unit suite and coverage gate. Verification after the latest changes: **78/78 unit tests passed**, the Release benchmark smoke workload passed, and the Debug coverage gate passed at **96.77% line coverage and 98.45% block coverage** overall.
+The repository currently has three complementary validation layers:
 
-| Validation layer | Useful evidence | Not a substitute for |
+| Layer | Current evidence | Limitations |
 |---|---|---|
-| GoogleTest unit suite | Deterministic behavior of parsing, quantization, hashing, reconstruction, collisions, and lookup | Tests of a separately built command-line process or malformed-input safety beyond the cases listed above |
-| Benchmark executable | Smoke-level correctness checks and repeatable observations of selected workloads | A statistically controlled performance baseline or a pass/fail performance threshold |
-| Coverage gate | Instrumented line and block execution for the selected library source files | Proof of correctness, test quality, or coverage of the console and benchmark applications |
+| GoogleTest | **84/84 passed** across console entry-point, point, triangle, parser, hash, and hash-table behavior | Entry point is called in-process; does not validate shell quoting or establish safety for malformed/untrusted triangle input |
+| Benchmarks | Release smoke run passed with one construction run and 32 lookup iterations, including checksum-verified hits, misses, negative coordinates, and direct-map collisions | Timings are observations from this machine, not a statistically controlled baseline or performance gate |
+| Code coverage | Debug gate passed: **96.03% lines / 97.76% blocks overall**; console `main.cpp` reached **94.83% lines / 96.67% blocks** | Covers selected production sources, not proof of correctness or coverage of the benchmark application |
 
-Negative-coordinate validation includes direct scientific-notation parsing, plus exact and same-cell lookup hits and adjacent-cell misses independently on x, y, and z in the shared GoogleTest source (and therefore in the coverage executable). The benchmark separately validates the parsed negative values and runs the same negative-cell lookup matrix against a temporary STL fixture with checksum-verified results. These are correctness checks, not performance thresholds; safer behavior should be tested alongside a production change that implements it, rather than making current unsafe or partial behavior look intentional.
+The coverage executable compiles the same GoogleTest source as the unit-test executable, so unit cases are automatically exercised under instrumentation. The current suite and benchmark harness already cover the important documented contracts, including quantized equality, all triangle permutations, reconstruction, malformed records, negative scientific notation, and collision behavior. Additional tests should accompany a defined or hardened behavior rather than duplicate these checks or turn unsafe behavior into an accepted contract.
 
-The highest-value additions to make with future production changes are:
+### Known limitations to resolve before a production release
 
-1. **Parser hardening:** table-driven valid/invalid ASCII STL records, including whitespace and token boundaries, trailing data, non-finite numbers, and coordinates outside the quantizer's representable range.
-2. **Safe construction semantics:** tests for the chosen behavior after malformed input, plus repeated and empty reconstruction; if construction becomes transactional, verify that a failed replacement preserves the previous table.
-3. **Capacity and collision policy:** define and test lookup/construction behavior for a zero-capacity table and verify whichever collision guarantees the API promises.
-4. **Consumer integration:** a console-process test for argument validation, parse failures, exit status, and a known hit/miss, along with a compile-only check that each public header works when included on its own.
-5. **Performance regression tracking:** if performance is a release requirement, record repeated Release measurements on controlled hardware and compare them to an agreed baseline; keep timing thresholds out of ordinary unit tests.
+The current implementation is suitable for controlled, well-formed inputs, but should not yet be treated as hardened for arbitrary files or command-line input:
+
+- **Zero capacity with facets or lookups:** the empty-table/no-facet case is tested, but a zero-sized table cannot safely hold or look up a facet. Define whether construction should reject zero capacity or support it safely, then test both construction and lookup behavior.
+- **Truncated final facet:** a facet that reaches end-of-file before all three vertex records are read is not explicitly rejected by the current construction path. Add a regression test when construction's behavior for truncated facets is fixed.
+- **Coordinate range and finiteness:** the parser can accept `nan`/`inf`; quantization requires finite coordinates whose scaled values fit in `long long`. Validate this before hashing and test NaN, infinities, and positive/negative representable-range boundaries.
+- **Console triangle parsing:** tests cover valid hit/miss queries, argument-count/file validation, and a bounded malformed numeric token that exercises the parser exception handler. Empty or unterminated inputs remain untested because the parser scans for numeric characters without a bound check. Harden the parser, then add those malformed-input and real-process tests before relying on it for untrusted input.
+- **Direct-map collisions:** a distinct triangle that maps to an occupied slot is intentionally not retained. Confirm the expected collision-loss trade-off and table sizing for the target workload.
+
+**Release recommendation: not ready for unrestricted or untrusted input.** The current test/benchmark/coverage gates pass for the supported, well-formed scenarios, but they do not mitigate the input-safety and capacity issues above. Before release, define the accepted input contract, harden parsing/construction without partial or out-of-range state, add regression and console integration tests for those decisions, and rerun the gates. If performance is a release requirement, establish a separate repeated Release baseline on controlled hardware; do not make noisy benchmark timings ordinary unit-test assertions.
+
+## Future test priorities
+
+1. Add table-driven malformed and boundary input tests with the parser-hardening behavior.
+2. Specify failure/reconstruction semantics and test truncated files, invalid coordinates, and transactional replacement if adopted.
+3. Define zero-capacity behavior and retain collision-policy tests for the chosen guarantees.
+4. After hardening triangle parsing, add malformed-input and OS-process tests for console arguments, quoting, parse failures, and exit codes; add standalone public-header compile checks.
+5. Introduce controlled performance tracking only if required by the release criteria.
 
 ## Continuous integration
 
