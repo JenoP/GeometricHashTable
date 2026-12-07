@@ -9,9 +9,9 @@
 static constexpr auto CMD_LINE_USAGE_STR1 = "Usage => GeometricHashTable.exe <Geometric STL file> <Triangle to lookup>";
 static constexpr auto CMD_LINE_USAGE_STR2 = "GeometricHashTable.exe wavy_surface_100000.stl {{0.000000e+00,0.000000e+00,0.000000e+00}{1.000000e+00,1.000000e+00,6.646931e-01}{0.000000e+00,1.000000e+00,0.000000e+00}}";
 
-static constexpr auto MAX_TRIANGLES = 1'000'000; // 1 Million
+static constexpr auto MAX_TRIANGLES = 1'000'000; // 1 Million.
 
-static constexpr auto BRACE_LEN = 1; // Length of '{' or '}' character.
+static constexpr auto BRACE_LEN = 1; // Length of single brace character.
 
 
 static inline bool AreValidInputArgs(const std::string_view& stlFileStr)
@@ -27,6 +27,8 @@ static inline void PrintUsage()
 
 static inline bool IsDigitOrMinus(char c)
 {
+	// Treat '-' as part of a signed number.
+
 	return isdigit(c) || c == '-';
 }
 
@@ -42,15 +44,15 @@ static Triangle GetTriangle(const std::string_view& triangleStr)
 	detail::ParseResult res = std::from_chars(triangleStr.data() + 2 * BRACE_LEN,
 		end, triangle[0].x);
 
-	for (auto* val : { &triangle[0].y, &triangle[0].z, &triangle[1].x, &triangle[1].y,
-		               &triangle[1].z, &triangle[2].x, &triangle[2].y, &triangle[2].z })
+	for (auto* vertex : { &triangle[0].y, &triangle[0].z, &triangle[1].x, &triangle[1].y,
+		                  &triangle[1].z, &triangle[2].x, &triangle[2].y, &triangle[2].z })
 	{
 		while (!IsDigitOrMinus(*res.ptr))
 		{
 			res.ptr++;
 		}
 
-		res = std::from_chars(res.ptr, end, *val);
+		res = std::from_chars(res.ptr, end, *vertex);
 	}
 
 	return triangle.GetNormalizedTriangle();
@@ -104,11 +106,11 @@ int main(int argc, char* argv[])
 	}
 	catch (const std::exception& ex)
 	{
-		std::cerr << "Exception occurred -- " << ex.what() << '\n';
+		std::cerr << "Exception: " << ex.what() << '\n';
 	}
 	catch (...)
 	{
-		std::cerr << "Unknown exception occurred." << '\n';
+		std::cerr << "Unknown exception." << '\n';
 	}
 
 	return EXIT_FAILURE;

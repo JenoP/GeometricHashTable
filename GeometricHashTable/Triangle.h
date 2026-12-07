@@ -96,8 +96,8 @@ inline void GetVertex(const std::string_view& vertexStr, Point3& vertex)
 	ParseResult res = std::from_chars(vertexStr.data() + VERTEX_LEN + WHITESPACE_LEN,
 		end, vertex.x);
 
-	for (auto* val : { &vertex.y, &vertex.z })
+	for (auto* vertex : { &vertex.y, &vertex.z })
 	{
-		res = std::from_chars(res.ptr + WHITESPACE_LEN, end, *val);
+		res = std::from_chars(res.ptr + WHITESPACE_LEN, end, *vertex);
 	}
 }
