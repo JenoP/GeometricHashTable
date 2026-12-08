@@ -286,12 +286,14 @@ TEST(TriangleTests, ExplicitNormalizationSortsVerticesAndDefaultIsOrigin) {
 TEST(VertexParsingTests, AcceptsPositiveNegativeAndScientificCoordinates) {
 	Point3 point;
 	GetVertex("vertex 1.25 -2.5 3.75", point);
-	const Point3 positiveNegative{ 1.25, -2.5, 3.75 };
-	EXPECT_EQ(point, positiveNegative);
+	EXPECT_DOUBLE_EQ(point.x, 1.25);
+	EXPECT_DOUBLE_EQ(point.y, -2.5);
+	EXPECT_DOUBLE_EQ(point.z, 3.75);
 
 	GetVertex("vertex -1.25e-2 2.5e+1 3.75e0", point);
-	const Point3 scientific{ -0.0125, 25.0, 3.75 };
-	EXPECT_EQ(point, scientific);
+	EXPECT_DOUBLE_EQ(point.x, -0.0125);
+	EXPECT_DOUBLE_EQ(point.y, 25.0);
+	EXPECT_DOUBLE_EQ(point.z, 3.75);
 }
 
 TEST(VertexParsingTests, ParsesNegativeScientificNotationCoordinates) {
@@ -940,7 +942,9 @@ TEST(VertexParsingTests, OutOfRangeCoordinatesThrow) {
 TEST(VertexParsingTests, ParsesVerySmallFiniteCoordinates) {
 	Point3 point;
 	GetVertex("vertex 1e-300 -2e-300 3e-300", point);
-	EXPECT_EQ(point, (Point3{ 1e-300, -2e-300, 3e-300 }));
+	EXPECT_DOUBLE_EQ(point.x, 1e-300);
+	EXPECT_DOUBLE_EQ(point.y, -2e-300);
+	EXPECT_DOUBLE_EQ(point.z, 3e-300);
 }
 
 TEST(VertexParsingTests, RejectsEmptyString) {

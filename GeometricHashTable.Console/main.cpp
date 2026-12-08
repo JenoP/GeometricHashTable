@@ -18,11 +18,6 @@ static constexpr auto CMD_LINE_USAGE =
 static constexpr auto MAX_TRIANGLES = 1'000'000; // 1 Million.
 
 
-static inline bool AreValidInputArgs(const std::string_view& stlFileStr)
-{
-	return std::filesystem::exists(stlFileStr);
-}
-
 static inline bool IsDigitOrMinus(char c)
 {
 	// Treat minus sign ('-') as part of a signed number.
@@ -30,9 +25,11 @@ static inline bool IsDigitOrMinus(char c)
 	return isdigit(c) || c == '-';
 }
 
-// Construct triangle from command line input.
-// Example command line input below.
-// "{{0.000e+00,0.000e+00,0.000e+00}{1.000e+00,1.000e+00,6.646931e-01}{0.0000e+00,1.00e+00,0.000e+00}}"
+// Creates a triangle from the specified command-line input.
+// Example:
+// "{{0.000e+00,0.000e+00,0.000e+00}"
+//  "{1.000e+00,1.000e+00,6.646931e-01}"
+//  "{0.000e+00,1.000e+00,0.000e+00}}"
 
 static inline Triangle GetTriangle(const std::string_view& triangleStr)
 {
@@ -41,16 +38,18 @@ static inline Triangle GetTriangle(const std::string_view& triangleStr)
 	detail::ParseResult res;
 	res.ptr = triangleStr.data();
 
-	for (auto* vertex : { &triangle[0].x, &triangle[0].y, &triangle[0].z,
-						  &triangle[1].x, &triangle[1].y, &triangle[1].z,
-		                  &triangle[2].x, &triangle[2].y, &triangle[2].z })
+	for (auto& vertex : triangle)
 	{
-		while (!IsDigitOrMinus(*res.ptr))
+		for (auto* point : { &vertex.x, &vertex.y, &vertex.z })
 		{
-			res.ptr++;
-		}
+			while (!IsDigitOrMinus(*res.ptr))
+			{
+				res.ptr++;
+			}
 
-		res = std::from_chars(res.ptr, triangleStr.data() + triangleStr.size(), *vertex);
+			res = std::from_chars(res.ptr,
+				triangleStr.data() + triangleStr.size(), *point);
+		}
 	}
 
 	return triangle.GetNormalizedTriangle();
@@ -72,7 +71,7 @@ int main(int argc, char* argv[])
 
 		std::string_view stlFileStr = (argc == 3 ? argv[1] : "");
 
-		if (argc != 3 || !AreValidInputArgs(stlFileStr))
+		if (argc != 3 || !std::filesystem::exists(stlFileStr))
 		{
 			std::cout << CMD_LINE_USAGE << '\n';
 			return EXIT_FAILURE;

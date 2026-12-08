@@ -155,6 +155,23 @@ Triangle BuildTriangle(double x1, double y1, double z1,
 std::vector<Triangle> LoadLookupTriangles(const std::filesystem::path& stlPath,
 	std::size_t maximumCount);
 
+std::size_t CountStlFacets(const std::filesystem::path& stlPath)
+{
+	std::ifstream input(stlPath);
+	if (!input)
+		throw std::runtime_error("Unable to open STL fixture to count benchmark facets.");
+
+	std::size_t facetCount = 0;
+	std::string line;
+	while (std::getline(input >> std::ws, line))
+	{
+		if (line.starts_with("outer loop"))
+			++facetCount;
+	}
+
+	return facetCount;
+}
+
 struct BenchmarkSlotLayout
 {
 	std::uint8_t IsOccupied;
@@ -228,6 +245,8 @@ int RunConstructionBenchmarks(const BenchmarkOptions& options)
 		return 1;
 	}
 
+	const std::size_t facetCount = CountStlFacets(options.stlPath);
+	const double facetsPerRun = static_cast<double>(facetCount);
 	std::vector<double> samples;
 	samples.reserve(options.constructionIterations);
 
@@ -246,9 +265,9 @@ int RunConstructionBenchmarks(const BenchmarkOptions& options)
 	}
 
 	const Summary summary = Summarize(samples);
-	std::cout << "\nConstruction (100k-facet STL, table-size summary)\n";
+	std::cout << "\nConstruction (" << facetCount << "-facet STL, table-size summary)\n";
 	std::cout << "  fixture: " << options.stlPath << '\n';
-	PrintSummary("construct-table-1m", summary, " ms", 100'000.0, true);
+	PrintSummary("construct-table-1m", summary, " ms", facetsPerRun, true);
 
 	{
 		const std::vector<Triangle> sampleTriangles = LoadLookupTriangles(options.stlPath, 1);
@@ -271,7 +290,7 @@ int RunConstructionBenchmarks(const BenchmarkOptions& options)
 				throw std::runtime_error("Construction reuse benchmark lookup failed.");
 		}
 
-		PrintSummary("construct-reuse-table-1m", Summarize(reuseSamples), " ms", 100'000.0, true);
+		PrintSummary("construct-reuse-table-1m", Summarize(reuseSamples), " ms", facetsPerRun, true);
 	}
 
 	for (const uint32_t tableSize : { 250'000u, 4'000'000u })
@@ -293,7 +312,7 @@ int RunConstructionBenchmarks(const BenchmarkOptions& options)
 		const std::string name = tableSize >= 1'000'000
 			? "construct-table-" + std::to_string(tableSize / 1'000'000) + "m"
 			: "construct-table-" + std::to_string(tableSize / 1'000) + "k";
-		PrintSummary(name.c_str(), scalingSummary, " ms", 100'000.0, true);
+		PrintSummary(name.c_str(), scalingSummary, " ms", facetsPerRun, true);
 	}
 
 	return 0;
@@ -705,6 +724,10 @@ void RunHashBenchmarks(std::size_t iterations)
 
 	Point3 parsedPoint;
 	const std::string_view vertexLine("vertex 1.25 -2.5 3.75");
+	GetVertex(vertexLine, parsedPoint);
+	if (parsedPoint.x != 1.25 || parsedPoint.y != -2.5 || parsedPoint.z != 3.75)
+		throw std::runtime_error("GetVertex benchmark validation failed.");
+
 	std::uint64_t parserChecksum = 0;
 	const auto parserStart = Clock::now();
 	for (std::size_t index = 0; index < iterations; ++index)
@@ -715,6 +738,9 @@ void RunHashBenchmarks(std::size_t iterations)
 			+ static_cast<std::uint64_t>(parsedPoint.z * 1'000.0);
 	}
 	const auto parserEnd = Clock::now();
+	if (parsedPoint.x != 1.25 || parsedPoint.y != -2.5 || parsedPoint.z != 3.75)
+		throw std::runtime_error("GetVertex benchmark result mismatch.");
+
 	const double parserNs = std::chrono::duration_cast<Duration>(
 		parserEnd - parserStart).count() / static_cast<double>(iterations);
 
