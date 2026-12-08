@@ -108,25 +108,22 @@ std::filesystem::path WavySurfacePath() {
 } // namespace
 
 TEST(ConsoleTests, InvalidArgumentCountsAndMissingFilesShowUsageAndFail) {
-	const ConsoleResult noArguments = RunConsole({ "GeometricHashTable.exe" });
-	EXPECT_EQ(noArguments.exitCode, EXIT_FAILURE);
-	EXPECT_NE(noArguments.standardOutput.find("Invalid input arguments."), std::string::npos);
-	EXPECT_NE(noArguments.standardOutput.find("Usage => GeometricHashTable.exe"), std::string::npos);
+	const auto expectUsageAndFailure = [](const ConsoleResult& result) {
+		EXPECT_EQ(result.exitCode, EXIT_FAILURE);
+		EXPECT_NE(result.standardOutput.find(
+			"Usage: GeometricHashTable.exe <input Geometric STL file> <triangle>"),
+			std::string::npos);
+		EXPECT_NE(result.standardOutput.find("Example:"), std::string::npos);
+		EXPECT_TRUE(result.standardError.empty());
+	};
 
-	const ConsoleResult missingTriangle = RunConsole({
-		"GeometricHashTable.exe", "existing.stl" });
-	EXPECT_EQ(missingTriangle.exitCode, EXIT_FAILURE);
-	EXPECT_NE(missingTriangle.standardOutput.find("Invalid input arguments."), std::string::npos);
-
-	const ConsoleResult missingFile = RunConsole({
-		"GeometricHashTable.exe", "missing-console-test.stl", "{{0,0,0}{1,0,0}{0,1,0}}" });
-	EXPECT_EQ(missingFile.exitCode, EXIT_FAILURE);
-	EXPECT_NE(missingFile.standardOutput.find("Invalid input arguments."), std::string::npos);
-
-	const ConsoleResult extraArgument = RunConsole({
-		"GeometricHashTable.exe", "existing.stl", "{{0,0,0}{1,0,0}{0,1,0}}", "unexpected" });
-	EXPECT_EQ(extraArgument.exitCode, EXIT_FAILURE);
-	EXPECT_NE(extraArgument.standardOutput.find("Invalid input arguments."), std::string::npos);
+	expectUsageAndFailure(RunConsole({ "GeometricHashTable.exe" }));
+	expectUsageAndFailure(RunConsole({
+		"GeometricHashTable.exe", "existing.stl" }));
+	expectUsageAndFailure(RunConsole({
+		"GeometricHashTable.exe", "missing-console-test.stl", "{{0,0,0}{1,0,0}{0,1,0}}" }));
+	expectUsageAndFailure(RunConsole({
+		"GeometricHashTable.exe", "existing.stl", "{{0,0,0}{1,0,0}{0,1,0}}", "unexpected" }));
 }
 
 TEST(ConsoleTests, ValidArgumentsReportSuccessfulTriangleLookup) {

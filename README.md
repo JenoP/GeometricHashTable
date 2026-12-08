@@ -150,7 +150,7 @@ The tests cover, among other cases:
 - same-cell and adjacent-cell hash-table lookups, including coordinates differing by less than `1e-6` but quantizing differently
 - initial construction; same-file, different-file, and empty-file reconstruction; replacement of an occupied one-bucket slot; preservation of existing data after a file-open failure; and partial state after a malformed reconstruction
 - known and missing triangles in the included 100,000-facet STL fixture
-- console entry-point argument-count, extra-argument and missing-file handling; successful hit/miss output and exit codes; STL construction errors; scientific-notation query parsing with vertex normalization; and a bounded malformed numeric token that reaches the query-conversion exception handler
+- console entry-point argument-count, extra-argument and missing-file handling (invalid invocations return failure and print the current `Usage:` and `Example:` text); successful hit/miss output and exit codes; STL construction errors; scientific-notation query parsing with vertex normalization; and a bounded malformed numeric token that reaches the query-conversion exception handler
 
 The console tests invoke the real entry-point function in-process; they do not spawn the built executable or test operating-system shell quoting. Empty or unterminated triangle strings are not passed to the current parser because its scan has no end-of-input bound; add those cases after that production behavior is hardened.
 
@@ -225,9 +225,9 @@ The repository currently has three complementary validation layers:
 
 | Layer | Current evidence | Limitations |
 |---|---|---|
-| GoogleTest | Full x64 Release solution build succeeded; **87/87 passed** across console entry-point, point, triangle, parser, hash, and hash-table behavior | Entry point is called in-process; does not validate shell quoting or establish safety for malformed/untrusted triangle input |
+| GoogleTest | Full solution build succeeded; **87/87 passed** across console entry-point, point, triangle, parser, hash, and hash-table behavior | Entry point is called in-process; does not validate shell quoting or establish safety for malformed/untrusted triangle input |
 | Benchmarks | Release smoke run passed with one construction run and 32 lookup iterations, including checksum-verified hits, misses, negative coordinates, direct-map collisions, and custom-tolerance hash invariants | Timings are observations from this machine, not a statistically controlled baseline or performance gate |
-| Code coverage | Debug gate passed: **96.03% lines / 97.76% blocks overall**; console `main.cpp` reached **94.83% lines / 96.67% blocks** | Covers selected production sources, not proof of correctness or coverage of the benchmark application |
+| Code coverage | Debug gate passed: **95.92% lines / 97.68% blocks overall**; console `main.cpp` reached **94.44% lines / 96.36% blocks** | Covers selected production sources, not proof of correctness or coverage of the benchmark application |
 
 The coverage executable compiles the same GoogleTest source as the unit-test executable, so unit cases are automatically exercised under instrumentation. The current suite and benchmark harness already cover the important documented contracts, including quantized equality, custom-tolerance triangle hashing, all triangle permutations, reconstruction, malformed records, negative scientific notation, and collision behavior. Additional tests should accompany a defined or hardened behavior rather than duplicate these checks or turn unsafe behavior into an accepted contract.
 
@@ -238,10 +238,11 @@ The current implementation is suitable for controlled, well-formed inputs, but s
 - **Zero capacity with facets or lookups:** the empty-table/no-facet case is tested, but a zero-sized table cannot safely hold or look up a facet. Define whether construction should reject zero capacity or support it safely, then test both construction and lookup behavior.
 - **Truncated final facet:** a facet that reaches end-of-file before all three vertex records are read is not explicitly rejected by the current construction path. Add a regression test when construction's behavior for truncated facets is fixed.
 - **Coordinate range and finiteness:** the parser can accept `nan`/`inf`; quantization requires finite coordinates whose scaled values fit in `long long`. Validate this before hashing and test NaN, infinities, and positive/negative representable-range boundaries.
+- **Path view lifetime/termination:** `HashTable::Construct(std::string_view)` passes `data()` to a C-string file-opening overload. Use null-terminated path storage for now; a non-null-terminated subview is not a safe general input. Test arbitrary views after construction uses a length-aware path API.
 - **Console triangle parsing:** tests cover valid hit/miss queries, argument-count/file validation, and a bounded malformed numeric token that exercises the parser exception handler. Empty or unterminated inputs remain untested because the parser scans for numeric characters without a bound check. Harden the parser, then add those malformed-input and real-process tests before relying on it for untrusted input.
 - **Direct-map collisions:** a distinct triangle that maps to an occupied slot is intentionally not retained. Confirm the expected collision-loss trade-off and table sizing for the target workload.
 
-**Release recommendation: not ready for unrestricted or untrusted input.** The current test/benchmark/coverage gates pass for the supported, well-formed scenarios, but they do not mitigate the input-safety and capacity issues above. Before release, define the accepted input contract, harden parsing/construction without partial or out-of-range state, add regression and console integration tests for those decisions, and rerun the gates. If performance is a release requirement, establish a separate repeated Release baseline on controlled hardware; do not make noisy benchmark timings ordinary unit-test assertions.
+**Release recommendation: not ready for unrestricted or untrusted input.** The current test/benchmark/coverage gates pass for the supported, well-formed scenarios, but they do not mitigate the input-safety and capacity issues above. Before release, define the accepted input contract, harden parsing/construction without partial or out-of-range state, make file-path handling length-aware, add regression and console integration tests for those decisions, and rerun the gates. If performance is a release requirement, establish a separate repeated Release baseline on controlled hardware; do not make noisy benchmark timings ordinary unit-test assertions.
 
 ## Future test priorities
 
@@ -249,7 +250,8 @@ The current implementation is suitable for controlled, well-formed inputs, but s
 2. Specify failure/reconstruction semantics and test truncated files, invalid coordinates, and transactional replacement if adopted.
 3. Define zero-capacity behavior and retain collision-policy tests for the chosen guarantees.
 4. After hardening triangle parsing, add malformed-input and OS-process tests for console arguments, quoting, parse failures, and exit codes; add standalone public-header compile checks.
-5. Introduce controlled performance tracking only if required by the release criteria.
+5. Add construction tests for non-null-terminated `string_view` paths after path handling supports arbitrary views.
+6. Introduce controlled performance tracking only if required by the release criteria.
 
 ## Continuous integration
 

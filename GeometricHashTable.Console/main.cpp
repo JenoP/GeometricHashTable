@@ -6,8 +6,14 @@
 #include "HashTable.h"
 
 
-static constexpr auto CMD_LINE_USAGE_STR1 = "Usage => GeometricHashTable.exe <Geometric STL file> <Triangle to lookup>";
-static constexpr auto CMD_LINE_USAGE_STR2 = "GeometricHashTable.exe wavy_surface_100000.stl {{0.000000e+00,0.000000e+00,0.000000e+00}{1.000000e+00,1.000000e+00,6.646931e-01}{0.000000e+00,1.000000e+00,0.000000e+00}}";
+static constexpr auto CMD_LINE_USAGE =
+"Usage: GeometricHashTable.exe <input Geometric STL file> <triangle>\n\n"
+"Example:\n"
+"  GeometricHashTable.exe wavy_surface_100000.stl "
+"{{0.000000e+00,0.000000e+00,0.000000e+00}"
+"{1.000000e+00,1.000000e+00,6.646931e-01}"
+"{0.000000e+00,1.000000e+00,0.000000e+00}}";
+
 
 static constexpr auto MAX_TRIANGLES = 1'000'000; // 1 Million.
 
@@ -15,12 +21,6 @@ static constexpr auto MAX_TRIANGLES = 1'000'000; // 1 Million.
 static inline bool AreValidInputArgs(const std::string_view& stlFileStr)
 {
 	return std::filesystem::exists(stlFileStr);
-}
-
-static inline void PrintUsage()
-{
-	std::cout << "Invalid input arguments. " << CMD_LINE_USAGE_STR1 << '\n' << '\n';
-	std::cout << "Example => " << "\"" << CMD_LINE_USAGE_STR2 << "\"" << '\n';
 }
 
 static inline bool IsDigitOrMinus(char c)
@@ -74,7 +74,7 @@ int main(int argc, char* argv[])
 
 		if (argc != 3 || !AreValidInputArgs(stlFileStr))
 		{
-			PrintUsage();
+			std::cout << CMD_LINE_USAGE << '\n';
 			return EXIT_FAILURE;
 		}
 
