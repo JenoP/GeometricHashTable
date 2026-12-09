@@ -84,20 +84,16 @@ int main(int argc, char* argv[])
 
 		auto start = chrono::steady_clock::now();
 		hashTable.Construct(stlFileStr);
-		auto end = chrono::steady_clock::now();
-
-		auto elapsed = GetElapsedTime<chrono::milliseconds>(start, end);
+		auto elapsed = GetElapsedTime<chrono::milliseconds>(start, chrono::steady_clock::now());
 		std::cout << "Hash table construction: " << elapsed << " MILLIsec" << '\n';
 
 		const auto triangle = GetTriangle(argv[2]);
 
 		start = chrono::steady_clock::now();
 		auto triangleExists = hashTable.Lookup(triangle);
-		end = chrono::steady_clock::now();
+		elapsed = GetElapsedTime<chrono::nanoseconds>(start, chrono::steady_clock::now());
 
 		std::cout << "Given triangle " << (triangleExists ? "" : "NOT ") << "exists." << '\n';
-
-		elapsed = GetElapsedTime<chrono::nanoseconds>(start, end);
 		std::cout << "Triangle lookup: " << elapsed << " NANOsec" << '\n';
 
 		return EXIT_SUCCESS;
