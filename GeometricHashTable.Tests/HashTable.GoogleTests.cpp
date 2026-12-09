@@ -787,6 +787,14 @@ TEST(VertexParsingTests, MissingZCoordinateThrows) {
 	EXPECT_THROW(GetVertex("vertex 1 2 ", point), std::runtime_error);
 }
 
+TEST(VertexParsingTests, MissingXOrYCoordinateThrows) {
+	Point3 point;
+	EXPECT_THROW(GetVertex("vertex  2 3", point), std::runtime_error);
+
+	point = Point3{};
+	EXPECT_THROW(GetVertex("vertex 1  3", point), std::runtime_error);
+}
+
 TEST(HashTests, QuantizesZeroAndNegativeHalfToleranceDeterministically) {
 	EXPECT_EQ(quantize(0.0, 1e-6), 0);
 	EXPECT_EQ(quantize(-0.0000005, 1e-6), -1);
@@ -1210,6 +1218,29 @@ TEST(HashTests, ZeroTableSizeAndRepeatedPointsHaveStableHashes) {
 	EXPECT_EQ(hashTriangle(repeated, repeated, repeated, 4096),
 		hashTriangle(repeated, repeated, repeated, 4096));
 	EXPECT_LT(hashTriangle(repeated, repeated, repeated, 4096), 4096u);
+}
+
+TEST(HashTableTests, ExactNegativeToleranceBoundaryMatchesSameQuantizedCell) {
+	TemporaryStlFile file(
+		"solid negative_boundary\n"
+		" outer loop\n  vertex -1.000000e+00 -2.000000e+00 -3.000000e+00\n"
+		"  vertex -1.500000e+00 -2.000000e+00 -3.000000e+00\n"
+		"  vertex -1.000000e+00 -2.500000e+00 -3.000000e+00\n endloop\n"
+		"endsolid negative_boundary\n");
+	HashTable table(4'096);
+	table.Construct(file.path().string());
+
+	const Triangle exactNegativeBoundary = BuildTriangle(
+		-1.0000004, -2.0000004, -3.0000004,
+		-1.5000004, -2.0000004, -3.0000004,
+		-1.0000004, -2.5000004, -3.0000004);
+	const Triangle outsideNegativeBoundary = BuildTriangle(
+		-1.0000006, -2.0000004, -3.0000004,
+		-1.5000004, -2.0000004, -3.0000004,
+		-1.0000004, -2.5000004, -3.0000004);
+
+	EXPECT_TRUE(table.Lookup(exactNegativeBoundary));
+	EXPECT_FALSE(table.Lookup(outsideNegativeBoundary));
 }
 
 TEST(HashTableTests, NearAndOutsideToleranceRemainDistinctAcrossAllAxes) {

@@ -118,17 +118,17 @@ Run the GoogleTest executable directly:
 .\x64\Release\GeometricHashTable.Tests.exe
 ```
 
-The shared GoogleTest source contains 88 tests across six suites. The unit-test and coverage projects compile the console `main.cpp` with its entry point renamed, allowing the actual command-line orchestration to be exercised in-process while keeping the production console target unchanged. Coverage runs execute the same tests against instrumented library and console source.
+The shared GoogleTest source contains 90 tests across six suites. The unit-test and coverage projects compile the console `main.cpp` with its entry point renamed, allowing the actual command-line orchestration to be exercised in-process while keeping the production console target unchanged. Coverage runs execute the same tests against instrumented library and console source.
 
 | Suite | Tests |
 |---|---:|
 | `ConsoleTests` | 8 |
 | `Point3Tests` | 8 |
 | `TriangleTests` | 5 |
-| `VertexParsingTests` | 12 |
+| `VertexParsingTests` | 13 |
 | `HashTests` | 20 |
-| `HashTableTests` | 35 |
-| **Total** | **88** |
+| `HashTableTests` | 36 |
+| **Total** | **90** |
 
 The tests cover, among other cases:
 
@@ -223,7 +223,7 @@ Latest local verification confirms three complementary validation layers:
 
 | Layer | Current evidence | Limitations |
 |---|---|---|
-| GoogleTest | x64 Release run: **88/88 passed** across console entry-point, point, triangle, parser, hash, and hash-table behavior | Entry point is called in-process; does not validate shell quoting or establish safety for malformed/untrusted triangle input |
+| GoogleTest | x64 Release run: **90/90 passed** across console entry-point, point, triangle, parser, hash, and hash-table behavior | Entry point is called in-process; does not validate shell quoting or establish safety for malformed/untrusted triangle input |
 | Benchmarks | x64 Release smoke run passed with one construction run and 32 lookup iterations against the 100,000-facet fixture. Checksums cover hits, misses, negative coordinates, direct-map collisions, ordinary and bounded-view parser coordinates, and custom-tolerance hash invariants | Timings are observations from this machine, not a statistically controlled baseline or performance gate |
 | Code coverage | Debug gate passed: **95.92% lines / 97.72% blocks overall**; console `main.cpp` reached **94.34% lines / 96.52% blocks** | Covers selected production sources, not proof of correctness or coverage of the benchmark application |
 

@@ -85,6 +85,7 @@ int main(int argc, char* argv[])
 		auto start = chrono::steady_clock::now();
 		hashTable.Construct(stlFileStr);
 		auto elapsed = GetElapsedTime<chrono::milliseconds>(start, chrono::steady_clock::now());
+
 		std::cout << "Hash table construction: " << elapsed << " MILLIsec" << '\n';
 
 		const auto triangle = GetTriangle(argv[2]);

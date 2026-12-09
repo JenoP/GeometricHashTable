@@ -904,6 +904,12 @@ void RunHashDistributionBenchmark(std::size_t iterations)
 
 void RunToleranceAndNormalizationBenchmarks(std::size_t iterations)
 {
+	if (quantize(-0.0, 1e-6) != 0 || quantize(-1e-6, 1e-6) != -1 ||
+		quantize(1e-6, 1e-6) != 1)
+	{
+		throw std::runtime_error("Tolerance boundary benchmark validation failed.");
+	}
+
 	std::uint64_t toleranceChecksum = 0;
 	const auto toleranceStart = Clock::now();
 	for (std::size_t index = 0; index < iterations; ++index)
