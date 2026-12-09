@@ -217,11 +217,11 @@ The thresholds are configurable:
 
 The coverage executable compiles the shared GoogleTest source, `HashTable.cpp`, and the console `main.cpp` entry point (renamed for the test executable), ensuring both the production library and console orchestration are instrumented. The same suite exercises console argument validation, successful hit/miss reporting, construction-error handling, negative scientific-notation parsing and STL construction, quantized lookups, and reconstruction behavior. The gate reports the selected production sources (`Hash.h`, `Triangle.h`, `HashTable.cpp`, and `GeometricHashTable.Console/main.cpp`); test harness and benchmark code are not the coverage target. Coverage percentages depend on compiler and instrumentation details; the generated XML report and script gate are authoritative. Re-run `Run-Coverage.ps1` after source or test changes rather than relying on previously recorded percentages.
 
-## Validation status and release readiness
+## Validation status
 
 Latest local verification confirms three complementary validation layers:
 
-| Layer | Current evidence | Limitations |
+| Layer | Current evidence |
 |---|---|---|
 | GoogleTest | x64 Release run: **90/90 passed** across console entry-point, point, triangle, parser, hash, and hash-table behavior | Entry point is called in-process; does not validate shell quoting or establish safety for malformed/untrusted triangle input |
 | Benchmarks | x64 Release smoke run passed with one construction run and 32 lookup iterations against the 100,000-facet fixture. Checksums cover hits, misses, negative coordinates, direct-map collisions, ordinary and bounded-view parser coordinates, and custom-tolerance hash invariants | Timings are observations from this machine, not a statistically controlled baseline or performance gate |
