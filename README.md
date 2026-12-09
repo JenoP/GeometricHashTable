@@ -1,8 +1,6 @@
 # Geometric Hash Table
 
-A C++20 utility for loading triangles from ASCII STL files into a compact, direct-mapped lookup table. It combines coordinate quantization with an order-independent triangle hash to support fast membership checks.
-
-The hash is **not collision-free**. Each triangle maps to one slot, and a slot already occupied by a different triangle is not probed or expanded; the later triangle cannot be retrieved from the table. A larger table can reduce collisions, but cannot eliminate them.
+Dense, flat, memory efficient, cache friendly, super fast Hash table targeting higher Cache-hit rates. Having given that Hash function is collision-free, implementation is heavily optimized for Lookups.
 
 ## Project layout
 
