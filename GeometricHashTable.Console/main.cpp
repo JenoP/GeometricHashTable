@@ -38,6 +38,8 @@ static inline Triangle GetTriangle(const std::string_view& triangleStr)
 	detail::ParseResult res;
 	res.ptr = triangleStr.data();
 
+	const auto end = triangleStr.data() + triangleStr.size();
+
 	for (auto& vertex : triangle)
 	{
 		for (auto* point : { &vertex.x, &vertex.y, &vertex.z })
@@ -47,8 +49,7 @@ static inline Triangle GetTriangle(const std::string_view& triangleStr)
 				res.ptr++;
 			}
 
-			res = std::from_chars(res.ptr,
-				triangleStr.data() + triangleStr.size(), *point);
+			res = std::from_chars(res.ptr, end, *point);
 		}
 	}
 

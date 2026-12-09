@@ -9,6 +9,7 @@
 #include <limits>
 #include <sstream>
 #include <string>
+#include <string_view>
 #include <system_error>
 #include <vector>
 
@@ -1117,6 +1118,18 @@ TEST(TriangleTests, GetNormalizedTriangleProducesDeterministicLexicographicVerti
 	EXPECT_EQ(normalized[0], (Point3{ -1.0, 2.0, 9.0 }));
 	EXPECT_EQ(normalized[1], (Point3{ -1.0, 4.0, 5.0 }));
 	EXPECT_EQ(normalized[2], (Point3{ 3.0, -1.0, 2.0 }));
+}
+
+TEST(VertexParsingTests, RespectsBoundedStringViewEnd) {
+	const char storage[] = "vertex 1 2 3suffix";
+	Point3 point;
+
+	const std::string_view completeVertex(storage, sizeof("vertex 1 2 3") - 1);
+	GetVertex(completeVertex, point);
+	EXPECT_EQ(point, (Point3{ 1.0, 2.0, 3.0 }));
+
+	const std::string_view missingLastCoordinate(storage, sizeof("vertex 1 2 ") - 1);
+	EXPECT_THROW(GetVertex(missingLastCoordinate, point), std::runtime_error);
 }
 
 TEST(VertexParsingTests, AcceptsNumericPrefixAndIgnoresTrailingTokensAfterThirdCoordinate) {

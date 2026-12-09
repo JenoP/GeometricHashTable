@@ -751,6 +751,44 @@ void RunHashBenchmarks(std::size_t iterations)
 		<< 1'000'000'000.0 / parserNs << " parses/sec"
 		<< " checksum=" << parserChecksum << '\n';
 
+	const char boundedVertexStorage[] = "vertex 1.25 2.5 3.75suffix";
+	const std::string_view boundedVertexLine(
+		boundedVertexStorage, sizeof("vertex 1.25 2.5 3.75") - 1);
+	Point3 parsedBoundedPoint;
+	GetVertex(boundedVertexLine, parsedBoundedPoint);
+	if (parsedBoundedPoint.x != 1.25 || parsedBoundedPoint.y != 2.5 ||
+		parsedBoundedPoint.z != 3.75)
+	{
+		throw std::runtime_error("Bounded GetVertex benchmark validation failed.");
+	}
+
+	std::uint64_t boundedParserChecksum = 0;
+	const auto boundedParserStart = Clock::now();
+	for (std::size_t index = 0; index < iterations; ++index)
+	{
+		GetVertex(boundedVertexLine, parsedBoundedPoint);
+		boundedParserChecksum += static_cast<std::uint64_t>(parsedBoundedPoint.x * 1'000.0)
+			+ static_cast<std::uint64_t>(parsedBoundedPoint.y * 1'000.0)
+			+ static_cast<std::uint64_t>(parsedBoundedPoint.z * 1'000.0);
+	}
+	const auto boundedParserEnd = Clock::now();
+	const std::uint64_t expectedBoundedParserChecksum =
+		7'500ULL * static_cast<std::uint64_t>(iterations);
+	if (parsedBoundedPoint.x != 1.25 || parsedBoundedPoint.y != 2.5 ||
+		parsedBoundedPoint.z != 3.75 || boundedParserChecksum != expectedBoundedParserChecksum)
+	{
+		throw std::runtime_error("Bounded GetVertex benchmark result mismatch.");
+	}
+	const double boundedParserNs = std::chrono::duration_cast<Duration>(
+		boundedParserEnd - boundedParserStart).count() / static_cast<double>(iterations);
+
+	std::cout << std::left << std::setw(34) << "GetVertex-bounded-string-view"
+		<< std::right << std::fixed << std::setprecision(3)
+		<< " time=" << boundedParserNs << " ns/op"
+		<< " throughput=" << std::setprecision(2)
+		<< 1'000'000'000.0 / boundedParserNs << " parses/sec"
+		<< " checksum=" << boundedParserChecksum << '\n';
+
 	const std::string_view negativeScientificVertexLine(
 		"vertex -1.000000e+00 -2.500000e-01 -3.750000e+00");
 	Point3 parsedNegativePoint;
