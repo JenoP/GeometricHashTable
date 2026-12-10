@@ -14,8 +14,8 @@ Dense, flat, memory efficient, cache friendly, super fast Hash table targeting h
 
 ## How it works
 
-1. **Read ASCII STL:** `HashTable::Construct()` scans for lines beginning with `outer loop` and reads the following three lines as vertex records. Binary STL is not supported.
-2. **Parse coordinates:** `GetVertex()` fills a caller-provided `Point3&`. It requires the `vertex` prefix, then uses `std::from_chars` to read three coordinates; conversion errors throw an exception derived from `std::runtime_error`.
+1. **Read ASCII STL:** `HashTable::Construct()` scans for lines beginning with `vertex` and groups each three matching records into a triangle. It does not validate `outer loop`/facet boundaries; non-vertex lines and incomplete trailing groups are ignored. Binary STL is not supported.
+2. **Parse coordinates:** `GetVertex()` fills a caller-provided `Point3&` by parsing three coordinates after the expected six-character prefix offset. It does not validate that prefix; numeric conversion errors throw `std::system_error` (derived from `std::runtime_error`).
 3. **Normalize:** `Triangle` is an aggregate, so initialization preserves the supplied vertex order. Calling `GetNormalizedTriangle()` sorts the triangle in place, lexicographically by quantized coordinate cell, and returns a reference to it. `HashTable` normalizes facets as it stores them; callers must normalize query triangles before `Lookup()` because lookup compares the stored and supplied vertices in order.
 4. **Hash:** Coordinates are converted to grid integers with `std::llround(coordinate / tolerance)`, then mixed with `mix64()`. By default, triangle vertex hashes are sorted before combining, so the hash is independent of vertex order.
 5. **Store:** `_ConstructTriangle()` normalizes each facet and stores it in its computed slot only if that slot is empty. There is no collision chain or probing.
@@ -28,7 +28,7 @@ Dense, flat, memory efficient, cache friendly, super fast Hash table targeting h
 
 This rule is transitive and keeps equality aligned with hashing, but it has a boundary trade-off: two very close values can be unequal if they lie on opposite sides of a rounding boundary. Conversely, values in one cell can differ by nearly `1e-6`. Half-cell ties follow `std::llround` rounding (away from zero). Direct callers of `hashPoint` or `hashTriangle` that pass a custom tolerance should not assume it matches `Point3` equality; the table uses the default `1e-6`, matching `detail::EPSILON`.
 
-Quantization requires finite coordinates whose scaled values fit the range of `long long`. `GetVertex()` parses numeric fields but does not currently enforce that range or reject non-finite values, so callers should validate STL coordinates before loading them.
+Quantization requires finite coordinates whose scaled values fit the range of `long long`. `GetVertex()` does not enforce that range or reject non-finite values, and `HashTable::Construct()` does not validate facet structure or report incomplete/malformed records that are skipped. Validate STL contents before loading; malformed vertex sequences can be silently discarded or grouped differently than their facet boundaries suggest.
 
 Primary source files:
 
@@ -134,7 +134,7 @@ The tests cover, among other cases:
 
 - positive, negative, negative scientific-notation (including `-1.000000e+00`), CRLF, whitespace-formatted, and very small finite coordinates (the tiny values are asserted component-by-component, not only through quantized equality)
 - negative scientific-notation STL construction and lookup, including exact and same-cell hits plus adjacent-cell misses along each coordinate axis
-- parser prefix validation and the current behavior for malformed, missing, out-of-range, incomplete-exponent, trailing, and non-finite coordinate input
+- `GetVertex()` conversion behavior for malformed, missing, out-of-range, incomplete-exponent, trailing, and non-finite coordinate input; it does not validate the expected `vertex` prefix
 - `GetVertex()` conversion errors for malformed, missing, and out-of-range coordinates, partial output assignment after a later-coordinate failure, accepted numeric prefixes, ignored trailing tokens, and bounded strings constructed from non-null-terminated source ranges
 - point equality and lexicographic ordering by quantization cell
 - explicit, in-place triangle normalization across all vertex permutations, including duplicate vertices
@@ -143,14 +143,14 @@ The tests cover, among other cases:
 - every triangle vertex permutation
 - winding-sensitive and winding-independent hash variants
 - custom-tolerance triangle hashing across same-cell coordinate variants, vertex permutations, and bounded table sizes
-- empty, degenerate, duplicate, and colliding facets
+- empty, degenerate, duplicate, and colliding facets; non-vertex STL lines and incomplete/malformed vertex records are currently skipped rather than rejected
 - the ordered-vertex comparison performed by `Lookup()` and the requirement to normalize query triangles
 - same-cell and adjacent-cell hash-table lookups, including coordinates differing by less than `1e-6` but quantizing differently
 - initial construction; same-file, different-file, and empty-file reconstruction; replacement of an occupied one-bucket slot; preservation of existing data after a file-open failure; and partial state after a malformed reconstruction
 - known and missing triangles in the included 100,000-facet STL fixture
-- console entry-point argument-count, extra-argument and missing-file handling (invalid invocations return failure and print the current `Usage:` and `Example:` text); successful hit/miss output and exit codes; STL construction errors; scientific-notation query parsing with vertex normalization; and a bounded malformed numeric token that reaches the query-conversion exception handler
+- console entry-point argument-count, extra-argument and missing-file handling (invalid invocations return failure and print the current `Usage:` and `Example:` text); successful hit/miss output and exit codes; the current behavior of skipping non-vertex construction records; scientific-notation query parsing with vertex normalization; and a bounded malformed numeric token that reaches the query-conversion exception handler
 
-The console tests invoke the real entry-point function in-process; they do not spawn the built executable or test operating-system shell quoting. Empty or unterminated triangle strings are not passed to the current parser because its scan has no end-of-input bound; add those cases after that production behavior is hardened.
+The console tests invoke the real entry-point function in-process; they do not spawn the built executable or test operating-system shell quoting. Empty or unterminated triangle strings are not passed to the current parser because its scan has no end-of-input bound; add those cases after that production behavior is hardened. Likewise, tests avoid calling `GetVertex()` with strings shorter than the assumed prefix offset.
 
 ## Benchmarks
 
@@ -215,7 +215,7 @@ The thresholds are configurable:
   -MinimumSourceBlockCoverage 90
 ```
 
-The coverage executable compiles the shared GoogleTest source, `HashTable.cpp`, and the console `main.cpp` entry point (renamed for the test executable), ensuring both the production library and console orchestration are instrumented. The same suite exercises console argument validation, successful hit/miss reporting, construction-error handling, negative scientific-notation parsing and STL construction, quantized lookups, and reconstruction behavior. The gate reports the selected production sources (`Hash.h`, `Triangle.h`, `HashTable.cpp`, and `GeometricHashTable.Console/main.cpp`); test harness and benchmark code are not the coverage target. Coverage percentages depend on compiler and instrumentation details; the generated XML report and script gate are authoritative. Re-run `Run-Coverage.ps1` after source or test changes rather than relying on previously recorded percentages.
+The coverage executable compiles the shared GoogleTest source, `HashTable.cpp`, and the console `main.cpp` entry point (renamed for the test executable), ensuring both the production library and console orchestration are instrumented. The same suite exercises console argument validation, successful hit/miss reporting, query-conversion error handling, negative scientific-notation parsing and STL construction, quantized lookups, and reconstruction behavior. The gate reports the selected production sources (`Hash.h`, `Triangle.h`, `HashTable.cpp`, and `GeometricHashTable.Console/main.cpp`); test harness and benchmark code are not the coverage target. Coverage percentages depend on compiler and instrumentation details; the generated XML report and script gate are authoritative. Re-run `Run-Coverage.ps1` after source or test changes rather than relying on previously recorded percentages.
 
 ## Validation status
 
@@ -224,10 +224,10 @@ Latest validation evidence:
 | Layer | Current evidence |
 |---|---|---|
 | GoogleTest | x64 Release run: **91/91 passed** across console entry-point, point, triangle, parser, hash, and hash-table behavior | Entry point is called in-process; does not validate shell quoting or establish safety for malformed/untrusted triangle input |
-| Benchmarks | x64 Release project build passed; the smoke workload was not rerun after the bounded-input benchmark adjustment | Timings are observations, not a statistically controlled baseline or performance gate |
-| Coverage tests | x64 Release coverage executable run: **91/91 passed**. The most recent recorded Code Coverage Console gate remains **95.92% lines / 97.72% blocks overall**; console `main.cpp` reached **94.34% lines / 96.52% blocks** before the added assertion | Coverage percentages must be refreshed by rerunning `Run-Coverage.ps1`; coverage is not proof of correctness |
+| Benchmarks | x64 Release project build passed; the documented smoke workload completed successfully with 1 construction run and 32 lookup iterations | Smoke timings are not a statistically controlled baseline or performance gate |
+| Coverage tests | `Run-Coverage.ps1 -Configuration Debug -Platform x64` completed: **91/91 passed**, **96.50% lines / 97.92% blocks overall**; console `main.cpp` reached **94.12% lines / 96.58% blocks** | Coverage is not proof of correctness and must be refreshed after future source or test changes |
 
-The coverage executable compiles the same GoogleTest source as the unit-test executable, so unit cases—including bounded-source-range parser coverage—are automatically exercised under instrumentation. The current suite and benchmark harness cover the important documented contracts, including quantized equality, custom-tolerance triangle hashing, all triangle permutations, reconstruction, malformed records, negative scientific notation, and collision behavior. Additional tests should accompany a defined or hardened behavior rather than duplicate these checks or turn unsafe behavior into an accepted contract.
+The coverage executable compiles the same GoogleTest source as the unit-test executable, so unit cases—including bounded-source-range parser coverage—are automatically exercised under instrumentation. The current suite and benchmark harness cover the documented lookup/hash behavior, reconstruction, skipped malformed records, negative scientific notation, and collision behavior. Current tests characterize skipped malformed/incomplete input; they do not establish that silently accepting malformed STL is suitable for production. Add rejection tests if the base parser is hardened.
 
 ## Continuous integration
 

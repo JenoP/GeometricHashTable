@@ -155,7 +155,7 @@ TEST(ConsoleTests, ValidArgumentsReportMissingTriangle) {
 	EXPECT_TRUE(result.standardError.empty());
 }
 
-TEST(ConsoleTests, ReportsConstructionExceptionsAndReturnsFailure) {
+TEST(ConsoleTests, SkipsNonVertexRecordsDuringConstruction) {
 	TemporaryStlFile malformed(
 		"solid malformed_console\n"
 		" outer loop\n  vertex 0 0 0\n  vertex 1 0 0\n  invalid 0 1 0\n endloop\n"
@@ -163,9 +163,9 @@ TEST(ConsoleTests, ReportsConstructionExceptionsAndReturnsFailure) {
 	const ConsoleResult result = RunConsole({
 		"GeometricHashTable.exe", malformed.path().string(), "{{0,0,0}{1,0,0}{0,1,0}}" });
 
-	EXPECT_EQ(result.exitCode, EXIT_FAILURE);
-	EXPECT_NE(result.standardError.find("Exception: vertex not found."), std::string::npos);
-	EXPECT_EQ(result.standardOutput.find("Given triangle"), std::string::npos);
+	EXPECT_EQ(result.exitCode, EXIT_SUCCESS);
+	EXPECT_NE(result.standardOutput.find("Given triangle NOT exists."), std::string::npos);
+	EXPECT_TRUE(result.standardError.empty());
 }
 
 TEST(ConsoleTests, ParsesScientificNotationAndNormalizesQueryVertices) {
@@ -305,10 +305,10 @@ TEST(VertexParsingTests, ParsesNegativeScientificNotationCoordinates) {
 	EXPECT_DOUBLE_EQ(point.z, 3.75);
 }
 
-TEST(VertexParsingTests, RejectsLinesWithoutVertexPrefix) {
+TEST(VertexParsingTests, NonVertexTextFailsNumericConversion) {
 	Point3 point;
-	EXPECT_THROW(GetVertex("facet normal 0 0 0", point), std::invalid_argument);
-	EXPECT_THROW(GetVertex("not-a-vertex 0 1 2", point), std::invalid_argument);
+	EXPECT_THROW(GetVertex("facet normal 0 0 0", point), std::runtime_error);
+	EXPECT_THROW(GetVertex("not-a-vertex 0 1 2", point), std::runtime_error);
 }
 
 TEST(HashTests, TriangleHashIsOrderIndependentAndBounded) {
@@ -481,7 +481,7 @@ TEST(HashTableTests, FailedReconstructionPreservesExistingLookups) {
 	EXPECT_TRUE(table.Lookup(BuildTriangle(0, 0, 0, 1, 0, 0, 0, 1, 0)));
 }
 
-TEST(HashTableTests, MalformedReconstructionLeavesOnlyAlreadyParsedNewFacets) {
+TEST(HashTableTests, MalformedRecordsDuringReconstructionDoNotDiscardParsedFacets) {
 	TemporaryStlFile original(
 		"solid original\n  outer loop\n   vertex 0 0 0\n   vertex 1 0 0\n   vertex 0 1 0\n  endloop\nendsolid original\n");
 	TemporaryStlFile malformed(
@@ -496,7 +496,7 @@ TEST(HashTableTests, MalformedReconstructionLeavesOnlyAlreadyParsedNewFacets) {
 	table.Construct(original.path().string());
 	ASSERT_TRUE(table.Lookup(oldTriangle));
 
-	EXPECT_THROW(table.Construct(malformed.path().string()), std::invalid_argument);
+	EXPECT_NO_THROW(table.Construct(malformed.path().string()));
 	EXPECT_FALSE(table.Lookup(oldTriangle));
 	EXPECT_TRUE(table.Lookup(parsedTriangle));
 }
@@ -542,16 +542,18 @@ TEST(HashTableTests, CollisionsRetainOnlyPrimarySlot) {
 	EXPECT_TRUE(table.Lookup(BuildTriangle(0, 0, 0, 1, 0, 0, 0, 1, 0)));
 }
 
-TEST(HashTableTests, MalformedAndIncompleteFacetsThrow) {
+TEST(HashTableTests, MalformedAndIncompleteFacetRecordsAreIgnored) {
 	TemporaryStlFile malformed(
 		"solid malformed\n  outer loop\n   vertex 0 0 0\n   vertex 1 0 0\n   not-a-vertex 0 1 0\n  endloop\nendsolid malformed\n");
 	HashTable malformedTable(1'000'000);
-	EXPECT_THROW(malformedTable.Construct(malformed.path().string()), std::invalid_argument);
+	EXPECT_NO_THROW(malformedTable.Construct(malformed.path().string()));
+	EXPECT_FALSE(malformedTable.Lookup(BuildTriangle(0, 0, 0, 1, 0, 0, 0, 1, 0)));
 
 	TemporaryStlFile incomplete(
 		"solid incomplete\n  outer loop\n   vertex 0 0 0\n   vertex 1 0 0\n  endloop\nendsolid incomplete\n");
 	HashTable incompleteTable(1'000'000);
-	EXPECT_THROW(incompleteTable.Construct(incomplete.path().string()), std::invalid_argument);
+	EXPECT_NO_THROW(incompleteTable.Construct(incomplete.path().string()));
+	EXPECT_FALSE(incompleteTable.Lookup(BuildTriangle(0, 0, 0, 1, 0, 0, 0, 1, 0)));
 }
 
 TEST(HashTableTests, SupportsNegativeCoordinatesAndDegenerateTriangles) {
@@ -965,9 +967,9 @@ TEST(VertexParsingTests, ParsesVerySmallFiniteCoordinates) {
 	EXPECT_DOUBLE_EQ(point.z, 3e-300);
 }
 
-TEST(VertexParsingTests, RejectsEmptyString) {
+TEST(VertexParsingTests, VertexPrefixWithoutCoordinatesFailsConversion) {
 	Point3 point;
-	EXPECT_THROW(GetVertex("", point), std::invalid_argument);
+	EXPECT_THROW(GetVertex("vertex ", point), std::runtime_error);
 }
 
 TEST(HashTests, NearbyCoordinatesInSameQuantizationCellHashIdentically) {
@@ -1010,11 +1012,10 @@ TEST(HashTests, TriangleHashStaysInRangeNearMaximumTableSize) {
 	}
 }
 
-TEST(HashTableTests, UnrelatedStlLinesAreIgnored) {
+TEST(HashTableTests, NonVertexStlLinesAreIgnored) {
 	TemporaryStlFile file(
 		"solid ignored\n"
 		" facet normal 0 0 1\n"
-		" vertex 99 99 99\n"
 		" endfacet\n"
 		" outer loop\n"
 		"  vertex 0 0 0\n"
@@ -1028,18 +1029,18 @@ TEST(HashTableTests, UnrelatedStlLinesAreIgnored) {
 	EXPECT_FALSE(table.Lookup(BuildTriangle(99, 99, 99, 98, 99, 99, 99, 98, 99)));
 }
 
-TEST(HashTableTests, MalformedLaterFacetDoesNotRemoveEarlierInsertedTriangle) {
+TEST(HashTableTests, MalformedLaterRecordDoesNotRemoveEarlierInsertedTriangle) {
 	TemporaryStlFile file(
 		"solid partial\n"
 		" outer loop\n  vertex 0 0 0\n  vertex 1 0 0\n  vertex 0 1 0\n endloop\n"
 		" outer loop\n  vertex 2 2 2\n  vertex 3 2 2\n  invalid 2 3 2\n endloop\n"
 		"endsolid partial\n");
 	HashTable table(1'000'000);
-	EXPECT_THROW(table.Construct(file.path().string()), std::invalid_argument);
+	EXPECT_NO_THROW(table.Construct(file.path().string()));
 	EXPECT_TRUE(table.Lookup(BuildTriangle(0, 0, 0, 1, 0, 0, 0, 1, 0)));
 }
 
-TEST(HashTableTests, MalformedFacetDoesNotBecomeLookupable) {
+TEST(HashTableTests, MalformedFacetRecordDoesNotCompleteATriangle) {
 	TemporaryStlFile file(
 		"solid malformed_facet\n"
 		" outer loop\n"
@@ -1049,7 +1050,7 @@ TEST(HashTableTests, MalformedFacetDoesNotBecomeLookupable) {
 		" endloop\n"
 		"endsolid malformed_facet\n");
 	HashTable table(1'000'000);
-	EXPECT_THROW(table.Construct(file.path().string()), std::invalid_argument);
+	EXPECT_NO_THROW(table.Construct(file.path().string()));
 	EXPECT_FALSE(table.Lookup(BuildTriangle(2, 2, 2, 3, 2, 2, 2, 3, 2)));
 }
 

@@ -8,31 +8,18 @@
 #include "HashTable.h"
 
 
-static constexpr auto OUTER_LOOP_STR = "outer loop";
+static constexpr auto TRIANGLE_VERTEX_COUNT = 3;
 
 
 HashTable::HashTable(const uint32_t maxEntries)
 	: m_maxEntries(maxEntries) { }
-
-static inline uint32_t Hash(const Triangle& triangle, const uint32_t maxEntries)
-{
-	return hashTriangle(triangle[0], triangle[1], triangle[2], maxEntries);
-}
 
 void HashTable::Construct(const std::string& stlFileStr)
 {
 	std::ifstream stlFileStream;
 	_Initialize(stlFileStr, stlFileStream);
 
-	std::string line;
-
-	while (std::getline(stlFileStream >> std::ws, line))
-	{
-		if (line.starts_with(OUTER_LOOP_STR))
-		{
-			_ConstructTriangle(stlFileStream);
-		}
-	}
+	_ConstructTriangle(stlFileStream);
 }
 
 void HashTable::_Initialize(const std::string& stlFileStr, std::ifstream& stlFileStream)
@@ -54,23 +41,37 @@ void HashTable::_Initialize(const std::string& stlFileStr, std::ifstream& stlFil
 	m_Triangles.resize(m_maxEntries);
 }
 
+static inline uint32_t Hash(const Triangle& triangle, const uint32_t maxEntries)
+{
+	return hashTriangle(triangle[0], triangle[1], triangle[2], maxEntries);
+}
+
 void HashTable::_ConstructTriangle(std::ifstream& stlFileStream)
 {
 	Triangle triangle;
-	std::string line;
+	std::string stlLine;
 
-	for (auto& vertex : triangle)
+	auto index = 0;
+
+	while (std::getline(stlFileStream >> std::ws, stlLine))
 	{
-		if (std::getline(stlFileStream >> std::ws, line))
+		if (stlLine.starts_with(detail::VERTEX_STR))
 		{
-			GetVertex(line, vertex);
-		}
-	}
+			GetVertex(stlLine, triangle[index++]);
 
-	auto& slot = m_Triangles[Hash(triangle, m_maxEntries)];
-	if (!slot)
-	{
-		slot = triangle.GetNormalizedTriangle();
+			if (index < TRIANGLE_VERTEX_COUNT)
+			{
+				continue;
+			}
+
+			auto& slot = m_Triangles[Hash(triangle, m_maxEntries)];
+			if (!slot)
+			{
+				slot = triangle.GetNormalizedTriangle();
+			}
+
+			index = 0;
+		}
 	}
 }
 

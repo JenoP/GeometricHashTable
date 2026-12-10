@@ -86,11 +86,6 @@ inline void GetVertex(const std::string& vertexStr, Point3& vertex)
 {
 	using namespace detail;
 
-	if (!vertexStr.starts_with(VERTEX_STR))
-	{
-		throw std::invalid_argument("vertex not found.");
-	}
-
 	ParseResult res;
 	res.ptr = vertexStr.data() + VERTEX_LEN;
 
