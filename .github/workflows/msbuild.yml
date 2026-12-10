@@ -18,7 +18,9 @@ env:
   BUILD_CONFIGURATION: Release
 
 permissions:
+  actions: read
   contents: read
+  security-events: write
 
 jobs:
   build:
@@ -36,9 +38,19 @@ jobs:
     - name: Restore NuGet packages
       run: nuget restore packages.config -PackagesDirectory packages
 
+    - name: Initialize CodeQL
+      uses: github/codeql-action/init@v3
+      with:
+        languages: cpp
+        build-mode: manual
+        queries: security-extended
+
     - name: Build solution
       working-directory: ${{env.GITHUB_WORKSPACE}}
       run: msbuild GeometricHashTable.slnx /m /p:Configuration=${{env.BUILD_CONFIGURATION}} /p:Platform=x64
+
+    - name: Analyze with CodeQL
+      uses: github/codeql-action/analyze@v3
 
     - name: Run unit tests
       working-directory: ${{env.GITHUB_WORKSPACE}}
