@@ -1029,6 +1029,36 @@ TEST(HashTableTests, NonVertexStlLinesAreIgnored) {
 	EXPECT_FALSE(table.Lookup(BuildTriangle(99, 99, 99, 98, 99, 99, 99, 98, 99)));
 }
 
+TEST(HashTableTests, NonVertexRecordsBetweenVerticesAreSkipped) {
+	TemporaryStlFile file(
+		"solid interleaved_records\n"
+		" outer loop\n"
+		"  vertex 0 0 0\n"
+		"  facet normal 0 0 1\n"
+		"  vertex 1 0 0\n"
+		"  endloop\n"
+		"  vertex 0 1 0\n"
+		"endsolid interleaved_records\n");
+	HashTable table(1'000'000);
+
+	EXPECT_NO_THROW(table.Construct(file.path().string()));
+	EXPECT_TRUE(table.Lookup(BuildTriangle(0, 0, 0, 1, 0, 0, 0, 1, 0)));
+	EXPECT_FALSE(table.Lookup(BuildTriangle(99, 99, 99, 98, 99, 99, 99, 98, 99)));
+}
+
+TEST(HashTableTests, MalformedVertexRecordThrowsAfterPreservingParsedFacets) {
+	TemporaryStlFile file(
+		"solid malformed_vertex\n"
+		" outer loop\n  vertex 0 0 0\n  vertex 1 0 0\n  vertex 0 1 0\n endloop\n"
+		" outer loop\n  vertex invalid 2 2\n endloop\n"
+		"endsolid malformed_vertex\n");
+	HashTable table(1'000'000);
+
+	EXPECT_THROW(table.Construct(file.path().string()), std::runtime_error);
+	EXPECT_TRUE(table.Lookup(BuildTriangle(0, 0, 0, 1, 0, 0, 0, 1, 0)));
+	EXPECT_FALSE(table.Lookup(BuildTriangle(2, 2, 2, 3, 2, 2, 2, 3, 2)));
+}
+
 TEST(HashTableTests, MalformedLaterRecordDoesNotRemoveEarlierInsertedTriangle) {
 	TemporaryStlFile file(
 		"solid partial\n"

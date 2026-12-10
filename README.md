@@ -92,7 +92,7 @@ GetVertex("vertex 1.25 -2.5 3.75", parsedVertex);
 
 The standard-library includes above are required because the current public headers use declarations they do not include themselves. Include `Triangle.h` before `HashTable.h`.
 
-`GetVertex()` requires a valid `Point3&` output argument. After confirming the `vertex` prefix, it parses three numeric fields with `std::from_chars`. A conversion error—including a malformed or missing coordinate and an out-of-range value—is reported as `std::runtime_error`. Numeric parsing is prefix-based: an incomplete exponent in the third coordinate (for example, `3e`) can be accepted as `3`, and text after the third parsed number is ignored; the same malformed token in an earlier coordinate can make the following conversion fail. Earlier output components may already have been assigned if a later conversion fails. Supply well-formed ASCII STL vertex lines; this parser is not a complete STL validator.
+`GetVertex()` requires a valid `Point3&` output argument. It does not validate the `vertex` prefix; it starts parsing at the expected six-character offset and uses `std::from_chars` for three numeric fields. A conversion error—including a malformed or missing coordinate and an out-of-range value—is reported as `std::runtime_error`. Numeric parsing is prefix-based: an incomplete exponent in the third coordinate (for example, `3e`) can be accepted as `3`, and text after the third parsed number is ignored; the same malformed token in an earlier coordinate can make the following conversion fail. Earlier output components may already have been assigned if a later conversion fails. Supply well-formed ASCII STL vertex lines; this parser is not a complete STL validator.
 
 ## Command-line executable
 
@@ -118,7 +118,7 @@ Run the GoogleTest executable directly:
 .\x64\Release\GeometricHashTable.Tests.exe
 ```
 
-The shared GoogleTest source contains 91 tests across six suites. The unit-test and coverage projects compile the console `main.cpp` with its entry point renamed, allowing the actual command-line orchestration to be exercised in-process while keeping the production console target unchanged. Coverage runs execute the same tests against instrumented library and console source.
+The shared GoogleTest source contains 93 tests across six suites. The unit-test and coverage projects compile the console `main.cpp` with its entry point renamed, allowing the actual command-line orchestration to be exercised in-process while keeping the production console target unchanged. Coverage runs execute the same tests against instrumented library and console source.
 
 | Suite | Tests |
 |---|---:|
@@ -127,8 +127,8 @@ The shared GoogleTest source contains 91 tests across six suites. The unit-test 
 | `TriangleTests` | 5 |
 | `VertexParsingTests` | 14 |
 | `HashTests` | 20 |
-| `HashTableTests` | 36 |
-| **Total** | **91** |
+| `HashTableTests` | 38 |
+| **Total** | **93** |
 
 The tests cover, among other cases:
 
@@ -143,12 +143,13 @@ The tests cover, among other cases:
 - every triangle vertex permutation
 - winding-sensitive and winding-independent hash variants
 - custom-tolerance triangle hashing across same-cell coordinate variants, vertex permutations, and bounded table sizes
-- empty, degenerate, duplicate, and colliding facets; non-vertex STL lines and incomplete/malformed vertex records are currently skipped rather than rejected
+- empty, degenerate, duplicate, and colliding facets; non-vertex STL records are skipped even between vertex records, incomplete trailing vertex groups are ignored, and malformed numeric data on a matching vertex line raises a conversion error while preserving facets already parsed
 - the ordered-vertex comparison performed by `Lookup()` and the requirement to normalize query triangles
 - same-cell and adjacent-cell hash-table lookups, including coordinates differing by less than `1e-6` but quantizing differently
 - initial construction; same-file, different-file, and empty-file reconstruction; replacement of an occupied one-bucket slot; preservation of existing data after a file-open failure; and partial state after a malformed reconstruction
 - known and missing triangles in the included 100,000-facet STL fixture
 - console entry-point argument-count, extra-argument and missing-file handling (invalid invocations return failure and print the current `Usage:` and `Example:` text); successful hit/miss output and exit codes; the current behavior of skipping non-vertex construction records; scientific-notation query parsing with vertex normalization; and a bounded malformed numeric token that reaches the query-conversion exception handler
+- STL construction continues collecting three vertex records when unrelated non-vertex records occur between them
 
 The console tests invoke the real entry-point function in-process; they do not spawn the built executable or test operating-system shell quoting. Empty or unterminated triangle strings are not passed to the current parser because its scan has no end-of-input bound; add those cases after that production behavior is hardened. Likewise, tests avoid calling `GetVertex()` with strings shorter than the assumed prefix offset.
 
@@ -182,12 +183,12 @@ Measured groups include:
 
 - fresh-table construction at 250k, 1m, and 4m buckets, plus repeated construction on a reused table; facet throughput is based on the actual count of `outer loop` records in the selected fixture
 - serial, parallel, and bulk slot initialization
-- exact and explicitly normalized reordered queries, negative scientific-notation STL construction with exact/same-cell hits and adjacent-cell misses along x, y, and z, same-quantized-cell hits, adjacent-cell misses, missing, mixed, randomized, and controlled direct-map collision hit/miss workloads
+- exact and explicitly normalized reordered queries, negative scientific-notation STL construction with exact/same-cell hits and adjacent-cell misses along x, y, and z, interleaved non-vertex-record hit/miss checks, same-quantized-cell hits, adjacent-cell misses, missing, mixed, randomized, and controlled direct-map collision hit/miss workloads
 - order-independent, custom-tolerance, and winding-sensitive triangle hashes, plus point, quantization, mixer, and `GetVertex()` microbenchmarks for ordinary, bounded-input, and negative scientific-notation coordinates
 - hash distribution across 4096 buckets
 - quantized-cell point ordering and explicit `GetNormalizedTriangle()` normalization microbenchmarks
 
-Lookup workloads validate expected results with checksums and fail the executable on a mismatch. The custom-tolerance triangle-hash benchmark verifies same-cell equivalence and vertex-permutation invariance before timing, then checks its result checksum. Ordinary, bounded-input, and negative scientific-notation parser workloads verify exact parsed coordinates before and after timing; the bounded-input workload excludes trailing backing-storage text from the string passed to the parser. The negative-coordinate lookup workload checks exact and same-cell hits plus adjacent-cell misses on each axis. A controlled one-bucket fixture also verifies that the first triangle remains lookupable while a colliding second triangle is rejected. These correctness checks guard coordinate parsing, the equality/hash contract, and the documented direct-map collision behavior. This executable is a benchmark smoke/correctness harness, not a separate unit-test project. Benchmark timings are observations, not asserted performance thresholds; run Release builds on a representative, otherwise-idle machine when comparing results.
+Lookup workloads validate expected results with checksums and fail the executable on a mismatch, including the interleaved-record construction hit and miss checks. The custom-tolerance triangle-hash benchmark verifies same-cell equivalence and vertex-permutation invariance before timing, then checks its result checksum. Ordinary, bounded-input, and negative scientific-notation parser workloads verify exact parsed coordinates before and after timing; the bounded-input workload excludes trailing backing-storage text from the string passed to the parser. The negative-coordinate lookup workload checks exact and same-cell hits plus adjacent-cell misses on each axis. A controlled one-bucket fixture also verifies that the first triangle remains lookupable while a colliding second triangle is rejected. These correctness checks guard coordinate parsing, the equality/hash contract, and the documented direct-map collision behavior. This executable is a benchmark smoke/correctness harness, not a separate unit-test project. Benchmark timings are observations, not asserted performance thresholds; run Release builds on a representative, otherwise-idle machine when comparing results.
 
 ## Code coverage
 

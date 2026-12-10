@@ -456,6 +456,27 @@ void RunNegativeScientificLookupBenchmarks(std::size_t iterations)
 		negativeAdjacentCellMisses[2], iterations, false);
 }
 
+void RunInterleavedRecordLookupBenchmarks(std::size_t iterations)
+{
+	TemporaryStlFile file(
+		"solid interleaved_records\n"
+		" outer loop\n"
+		"  vertex 0 0 0\n"
+		"  facet normal 0 0 1\n"
+		"  vertex 1 0 0\n"
+		"  endloop\n"
+		"  vertex 0 1 0\n"
+		"endsolid interleaved_records\n");
+	HashTable table(4'096);
+	table.Construct(file.path().string());
+
+	const Triangle retained = BuildTriangle(0, 0, 0, 1, 0, 0, 0, 1, 0);
+	const Triangle absent = BuildTriangle(5, 5, 5, 6, 5, 5, 5, 6, 5);
+	std::cout << "\nInterleaved STL record lookup validation (" << iterations << " iterations)\n";
+	RunLookupBenchmark("lookup-interleaved-record-hit", table, retained, iterations, true);
+	RunLookupBenchmark("lookup-interleaved-record-miss", table, absent, iterations, false);
+}
+
 void RunCollisionLookupBenchmarks(std::size_t iterations)
 {
 	TemporaryStlFile file(
@@ -476,6 +497,7 @@ void RunCollisionLookupBenchmarks(std::size_t iterations)
 int RunLookupBenchmarks(const BenchmarkOptions& options)
 {
 	RunNegativeScientificLookupBenchmarks(options.lookupIterations);
+	RunInterleavedRecordLookupBenchmarks(options.lookupIterations);
 	RunCollisionLookupBenchmarks(options.lookupIterations);
 
 	HashTable table(TABLE_SIZE);
