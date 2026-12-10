@@ -82,7 +82,7 @@ struct Triangle : public std::array<Point3, 3>
 	}
 };
 
-inline void GetVertex(const std::string_view& vertexStr, Point3& vertex)
+inline void GetVertex(const std::string& vertexStr, Point3& vertex)
 {
 	using namespace detail;
 

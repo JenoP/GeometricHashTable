@@ -782,6 +782,15 @@ TEST(VertexParsingTests, MalformedNumericCoordinatesThrow) {
 	EXPECT_THROW(GetVertex("vertex 1 2 invalid", point), std::runtime_error);
 }
 
+TEST(VertexParsingTests, EarlierCoordinatesRemainAssignedWhenLaterParsingFails) {
+	Point3 point{ 10.0, 20.0, 30.0 };
+
+	EXPECT_THROW(GetVertex("vertex 4 5 invalid", point), std::runtime_error);
+	EXPECT_DOUBLE_EQ(point.x, 4.0);
+	EXPECT_DOUBLE_EQ(point.y, 5.0);
+	EXPECT_DOUBLE_EQ(point.z, 30.0);
+}
+
 TEST(VertexParsingTests, MissingZCoordinateThrows) {
 	Point3 point;
 	EXPECT_THROW(GetVertex("vertex 1 2 ", point), std::runtime_error);
@@ -1128,16 +1137,16 @@ TEST(TriangleTests, GetNormalizedTriangleProducesDeterministicLexicographicVerti
 	EXPECT_EQ(normalized[2], (Point3{ 3.0, -1.0, 2.0 }));
 }
 
-TEST(VertexParsingTests, RespectsBoundedStringViewEnd) {
+TEST(VertexParsingTests, ParsesBoundedSourceRangesWithoutTrailingStorage) {
 	const char storage[] = "vertex 1 2 3suffix";
 	Point3 point;
 
 	const std::string_view completeVertex(storage, sizeof("vertex 1 2 3") - 1);
-	GetVertex(completeVertex, point);
+	GetVertex(std::string(completeVertex), point);
 	EXPECT_EQ(point, (Point3{ 1.0, 2.0, 3.0 }));
 
 	const std::string_view missingLastCoordinate(storage, sizeof("vertex 1 2 ") - 1);
-	EXPECT_THROW(GetVertex(missingLastCoordinate, point), std::runtime_error);
+	EXPECT_THROW(GetVertex(std::string(missingLastCoordinate), point), std::runtime_error);
 }
 
 TEST(VertexParsingTests, AcceptsNumericPrefixAndIgnoresTrailingTokensAfterThirdCoordinate) {

@@ -118,24 +118,24 @@ Run the GoogleTest executable directly:
 .\x64\Release\GeometricHashTable.Tests.exe
 ```
 
-The shared GoogleTest source contains 90 tests across six suites. The unit-test and coverage projects compile the console `main.cpp` with its entry point renamed, allowing the actual command-line orchestration to be exercised in-process while keeping the production console target unchanged. Coverage runs execute the same tests against instrumented library and console source.
+The shared GoogleTest source contains 91 tests across six suites. The unit-test and coverage projects compile the console `main.cpp` with its entry point renamed, allowing the actual command-line orchestration to be exercised in-process while keeping the production console target unchanged. Coverage runs execute the same tests against instrumented library and console source.
 
 | Suite | Tests |
 |---|---:|
 | `ConsoleTests` | 8 |
 | `Point3Tests` | 8 |
 | `TriangleTests` | 5 |
-| `VertexParsingTests` | 13 |
+| `VertexParsingTests` | 14 |
 | `HashTests` | 20 |
 | `HashTableTests` | 36 |
-| **Total** | **90** |
+| **Total** | **91** |
 
 The tests cover, among other cases:
 
 - positive, negative, negative scientific-notation (including `-1.000000e+00`), CRLF, whitespace-formatted, and very small finite coordinates (the tiny values are asserted component-by-component, not only through quantized equality)
 - negative scientific-notation STL construction and lookup, including exact and same-cell hits plus adjacent-cell misses along each coordinate axis
 - parser prefix validation and the current behavior for malformed, missing, out-of-range, incomplete-exponent, trailing, and non-finite coordinate input
-- `GetVertex()` conversion errors for malformed, missing, and out-of-range coordinates, plus accepted numeric prefixes, ignored trailing tokens, and bounded non-null-terminated `string_view` input
+- `GetVertex()` conversion errors for malformed, missing, and out-of-range coordinates, partial output assignment after a later-coordinate failure, accepted numeric prefixes, ignored trailing tokens, and bounded strings constructed from non-null-terminated source ranges
 - point equality and lexicographic ordering by quantization cell
 - explicit, in-place triangle normalization across all vertex permutations, including duplicate vertices
 - matching point/triangle equality and default-hash results, including same-cell and adjacent-cell boundary cases
@@ -183,11 +183,11 @@ Measured groups include:
 - fresh-table construction at 250k, 1m, and 4m buckets, plus repeated construction on a reused table; facet throughput is based on the actual count of `outer loop` records in the selected fixture
 - serial, parallel, and bulk slot initialization
 - exact and explicitly normalized reordered queries, negative scientific-notation STL construction with exact/same-cell hits and adjacent-cell misses along x, y, and z, same-quantized-cell hits, adjacent-cell misses, missing, mixed, randomized, and controlled direct-map collision hit/miss workloads
-- order-independent, custom-tolerance, and winding-sensitive triangle hashes, plus point, quantization, mixer, and `GetVertex()` microbenchmarks for ordinary, bounded `string_view`, and negative scientific-notation coordinates
+- order-independent, custom-tolerance, and winding-sensitive triangle hashes, plus point, quantization, mixer, and `GetVertex()` microbenchmarks for ordinary, bounded-input, and negative scientific-notation coordinates
 - hash distribution across 4096 buckets
 - quantized-cell point ordering and explicit `GetNormalizedTriangle()` normalization microbenchmarks
 
-Lookup workloads validate expected results with checksums and fail the executable on a mismatch. The custom-tolerance triangle-hash benchmark verifies same-cell equivalence and vertex-permutation invariance before timing, then checks its result checksum. Ordinary, bounded-view, and negative scientific-notation parser workloads verify exact parsed coordinates before and after timing; the bounded-view workload excludes trailing backing-storage text from the view. The negative-coordinate lookup workload checks exact and same-cell hits plus adjacent-cell misses on each axis. A controlled one-bucket fixture also verifies that the first triangle remains lookupable while a colliding second triangle is rejected. These correctness checks guard coordinate parsing, the equality/hash contract, and the documented direct-map collision behavior. This executable is a benchmark smoke/correctness harness, not a separate unit-test project. Benchmark timings are observations, not asserted performance thresholds; run Release builds on a representative, otherwise-idle machine when comparing results.
+Lookup workloads validate expected results with checksums and fail the executable on a mismatch. The custom-tolerance triangle-hash benchmark verifies same-cell equivalence and vertex-permutation invariance before timing, then checks its result checksum. Ordinary, bounded-input, and negative scientific-notation parser workloads verify exact parsed coordinates before and after timing; the bounded-input workload excludes trailing backing-storage text from the string passed to the parser. The negative-coordinate lookup workload checks exact and same-cell hits plus adjacent-cell misses on each axis. A controlled one-bucket fixture also verifies that the first triangle remains lookupable while a colliding second triangle is rejected. These correctness checks guard coordinate parsing, the equality/hash contract, and the documented direct-map collision behavior. This executable is a benchmark smoke/correctness harness, not a separate unit-test project. Benchmark timings are observations, not asserted performance thresholds; run Release builds on a representative, otherwise-idle machine when comparing results.
 
 ## Code coverage
 
@@ -219,15 +219,15 @@ The coverage executable compiles the shared GoogleTest source, `HashTable.cpp`, 
 
 ## Validation status
 
-Latest local verification confirms three complementary validation layers:
+Latest validation evidence:
 
 | Layer | Current evidence |
 |---|---|---|
-| GoogleTest | x64 Release run: **90/90 passed** across console entry-point, point, triangle, parser, hash, and hash-table behavior | Entry point is called in-process; does not validate shell quoting or establish safety for malformed/untrusted triangle input |
-| Benchmarks | x64 Release smoke run passed with one construction run and 32 lookup iterations against the 100,000-facet fixture. Checksums cover hits, misses, negative coordinates, direct-map collisions, ordinary and bounded-view parser coordinates, and custom-tolerance hash invariants | Timings are observations from this machine, not a statistically controlled baseline or performance gate |
-| Code coverage | Debug gate passed: **95.92% lines / 97.72% blocks overall**; console `main.cpp` reached **94.34% lines / 96.52% blocks** | Covers selected production sources, not proof of correctness or coverage of the benchmark application |
+| GoogleTest | x64 Release run: **91/91 passed** across console entry-point, point, triangle, parser, hash, and hash-table behavior | Entry point is called in-process; does not validate shell quoting or establish safety for malformed/untrusted triangle input |
+| Benchmarks | x64 Release project build passed; the smoke workload was not rerun after the bounded-input benchmark adjustment | Timings are observations, not a statistically controlled baseline or performance gate |
+| Coverage tests | x64 Release coverage executable run: **91/91 passed**. The most recent recorded Code Coverage Console gate remains **95.92% lines / 97.72% blocks overall**; console `main.cpp` reached **94.34% lines / 96.52% blocks** before the added assertion | Coverage percentages must be refreshed by rerunning `Run-Coverage.ps1`; coverage is not proof of correctness |
 
-The coverage executable compiles the same GoogleTest source as the unit-test executable, so unit cases—including the bounded `string_view` parser regression—are automatically exercised under instrumentation. The current suite and benchmark harness cover the important documented contracts, including quantized equality, custom-tolerance triangle hashing, all triangle permutations, reconstruction, malformed records, negative scientific notation, and collision behavior. Additional tests should accompany a defined or hardened behavior rather than duplicate these checks or turn unsafe behavior into an accepted contract.
+The coverage executable compiles the same GoogleTest source as the unit-test executable, so unit cases—including bounded-source-range parser coverage—are automatically exercised under instrumentation. The current suite and benchmark harness cover the important documented contracts, including quantized equality, custom-tolerance triangle hashing, all triangle permutations, reconstruction, malformed records, negative scientific notation, and collision behavior. Additional tests should accompany a defined or hardened behavior rather than duplicate these checks or turn unsafe behavior into an accepted contract.
 
 ## Continuous integration
 

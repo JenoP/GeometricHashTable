@@ -31,7 +31,7 @@ static inline bool IsDigitOrMinus(char c)
 //  "{1.000e+00,1.000e+00,6.646931e-01}"
 //  "{0.000e+00,1.000e+00,0.000e+00}}"
 
-static inline Triangle GetTriangle(const std::string_view& triangleStr)
+static inline Triangle GetTriangle(const std::string& triangleStr)
 {
 	Triangle triangle;
 
@@ -70,7 +70,7 @@ int main(int argc, char* argv[])
 		std::ios_base::sync_with_stdio(false);
 		std::cin.tie(nullptr);
 
-		std::string_view stlFileStr = (argc == 3 ? argv[1] : "");
+		const std::string& stlFileStr = (argc == 3 ? argv[1] : "");
 
 		if (argc != 3 || !std::filesystem::exists(stlFileStr))
 		{

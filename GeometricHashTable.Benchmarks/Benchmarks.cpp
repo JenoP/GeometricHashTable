@@ -369,7 +369,7 @@ std::vector<Triangle> LoadLookupTriangles(const std::filesystem::path& stlPath,
 		if (!vertexLine.starts_with("vertex"))
 			continue;
 
-		GetVertex(vertexLine, vertices[vertexCount]);
+		GetVertex(std::string(vertexLine), vertices[vertexCount]);
 		if (++vertexCount == vertices.size())
 		{
 			Triangle triangle{ vertices[0], vertices[1], vertices[2] };
@@ -723,7 +723,7 @@ void RunHashBenchmarks(std::size_t iterations)
 		<< " checksum=" << mixerChecksum << '\n';
 
 	Point3 parsedPoint;
-	const std::string_view vertexLine("vertex 1.25 -2.5 3.75");
+	const std::string vertexLine("vertex 1.25 -2.5 3.75");
 	GetVertex(vertexLine, parsedPoint);
 	if (parsedPoint.x != 1.25 || parsedPoint.y != -2.5 || parsedPoint.z != 3.75)
 		throw std::runtime_error("GetVertex benchmark validation failed.");
@@ -752,7 +752,7 @@ void RunHashBenchmarks(std::size_t iterations)
 		<< " checksum=" << parserChecksum << '\n';
 
 	const char boundedVertexStorage[] = "vertex 1.25 2.5 3.75suffix";
-	const std::string_view boundedVertexLine(
+	const std::string boundedVertexLine(
 		boundedVertexStorage, sizeof("vertex 1.25 2.5 3.75") - 1);
 	Point3 parsedBoundedPoint;
 	GetVertex(boundedVertexLine, parsedBoundedPoint);
@@ -782,14 +782,14 @@ void RunHashBenchmarks(std::size_t iterations)
 	const double boundedParserNs = std::chrono::duration_cast<Duration>(
 		boundedParserEnd - boundedParserStart).count() / static_cast<double>(iterations);
 
-	std::cout << std::left << std::setw(34) << "GetVertex-bounded-string-view"
+	std::cout << std::left << std::setw(34) << "GetVertex-bounded-input"
 		<< std::right << std::fixed << std::setprecision(3)
 		<< " time=" << boundedParserNs << " ns/op"
 		<< " throughput=" << std::setprecision(2)
 		<< 1'000'000'000.0 / boundedParserNs << " parses/sec"
 		<< " checksum=" << boundedParserChecksum << '\n';
 
-	const std::string_view negativeScientificVertexLine(
+	const std::string negativeScientificVertexLine(
 		"vertex -1.000000e+00 -2.500000e-01 -3.750000e+00");
 	Point3 parsedNegativePoint;
 	GetVertex(negativeScientificVertexLine, parsedNegativePoint);

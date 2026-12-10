@@ -14,11 +14,11 @@ class HashTable
 public:
 	explicit HashTable(const uint32_t maxEntries);
 
-	void Construct(const std::string_view& stlFileStr);
+	void Construct(const std::string& stlFileStr);
 	bool Lookup(const Triangle& triangle) const;
 
 private:
-	void _Initialize(const std::string_view& stlFileStr, std::ifstream& stlFileStream);
+	void _Initialize(const std::string& stlFileStr, std::ifstream& stlFileStream);
 
 	void _ConstructTriangle(std::ifstream& stlFileStream);
 
