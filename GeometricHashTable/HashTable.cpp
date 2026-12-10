@@ -8,9 +8,6 @@
 #include "HashTable.h"
 
 
-static constexpr auto TRIANGLE_VERTEX_COUNT = 3;
-
-
 HashTable::HashTable(const uint32_t maxEntries)
 	: m_maxEntries(maxEntries) { }
 
@@ -59,7 +56,7 @@ void HashTable::_ConstructTriangle(std::ifstream& stlFileStream)
 		{
 			GetVertex(stlLine, triangle[index++]);
 
-			if (index < TRIANGLE_VERTEX_COUNT)
+			if (index < detail::TRIANGLE_VERTEX_COUNT)
 			{
 				continue;
 			}
