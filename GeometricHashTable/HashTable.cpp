@@ -65,7 +65,6 @@ void HashTable::_ConstructTriangle(std::ifstream& stlFileStream)
 				}
 
 				index = 0;
-				continue;
 			}
 		}
 	}

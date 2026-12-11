@@ -118,7 +118,7 @@ Run the GoogleTest executable directly:
 .\x64\Release\GeometricHashTable.Tests.exe
 ```
 
-The shared GoogleTest source contains 95 tests across six suites. The unit-test and coverage projects compile the console `main.cpp` with its entry point renamed, allowing the actual command-line orchestration to be exercised in-process while keeping the production console target unchanged. Coverage runs execute the same tests against instrumented library and console source.
+The shared GoogleTest source contains 96 tests across six suites. The unit-test and coverage projects compile the console `main.cpp` with its entry point renamed, allowing the actual command-line orchestration to be exercised in-process while keeping the production console target unchanged. Coverage runs execute the same tests against instrumented library and console source.
 
 | Suite | Tests |
 |---|---:|
@@ -127,8 +127,8 @@ The shared GoogleTest source contains 95 tests across six suites. The unit-test 
 | `TriangleTests` | 5 |
 | `VertexParsingTests` | 14 |
 | `HashTests` | 20 |
-| `HashTableTests` | 39 |
-| **Total** | **95** |
+| `HashTableTests` | 40 |
+| **Total** | **96** |
 
 The tests cover, among other cases:
 
@@ -143,7 +143,7 @@ The tests cover, among other cases:
 - every triangle vertex permutation
 - winding-sensitive and winding-independent hash variants
 - custom-tolerance triangle hashing across same-cell coordinate variants, vertex permutations, and bounded table sizes
-- empty, degenerate, duplicate, and colliding facets; non-vertex STL records are skipped even between vertex records, incomplete trailing vertex groups are ignored, and malformed numeric data on a matching vertex line raises a conversion error while preserving facets already parsed
+- empty, degenerate, duplicate, and colliding facets; one-bucket collision tests verify the first facet in file order is retained; non-vertex STL records are skipped even between vertex records, incomplete trailing vertex groups are ignored, and malformed numeric data on a matching vertex line raises a conversion error while preserving facets already parsed
 - the ordered-vertex comparison performed by `Lookup()` and the requirement to normalize query triangles
 - same-cell and adjacent-cell hash-table lookups, including coordinates differing by less than `1e-6` but quantizing differently
 - initial construction; same-file, different-file, and empty-file reconstruction; replacement of an occupied one-bucket slot; preservation of existing data after a file-open failure; and replacement-table partial state after malformed numeric input interrupts reconstruction
@@ -188,7 +188,7 @@ Measured groups include:
 - hash distribution across 4096 buckets
 - quantized-cell point ordering and explicit `GetNormalizedTriangle()` normalization microbenchmarks
 
-Lookup workloads validate expected results with checksums and fail the executable on a mismatch, including the interleaved-record construction hit/miss checks and the empty-reconstruction check that a reused table no longer returns its previous triangle. The custom-tolerance triangle-hash benchmark verifies same-cell equivalence and vertex-permutation invariance before timing, then checks its result checksum. Ordinary, bounded-input, and negative scientific-notation parser workloads verify exact parsed coordinates before and after timing; the bounded-input workload excludes trailing backing-storage text from the string passed to the parser. The negative-coordinate lookup workload checks exact and same-cell hits plus adjacent-cell misses on each axis. A controlled one-bucket fixture also verifies that the first triangle remains lookupable while a colliding second triangle is rejected. These correctness checks guard coordinate parsing, the equality/hash contract, reconstruction, and the documented direct-map collision behavior. This executable is a benchmark smoke/correctness harness, not a separate unit-test project. Benchmark timings are observations, not asserted performance thresholds; run Release builds on a representative, otherwise-idle machine when comparing results.
+Lookup workloads validate expected results with checksums and fail the executable on a mismatch, including the interleaved-record construction hit/miss checks and the empty-reconstruction check that a reused table no longer returns its previous triangle. The custom-tolerance triangle-hash benchmark verifies same-cell equivalence and vertex-permutation invariance before timing, then checks its result checksum. Ordinary, bounded-input, and negative scientific-notation parser workloads verify exact parsed coordinates before and after timing; the bounded-input workload excludes trailing backing-storage text from the string passed to the parser. The negative-coordinate lookup workload checks exact and same-cell hits plus adjacent-cell misses on each axis. One-bucket collision fixtures verify that the first triangle in file order remains lookupable and the displaced triangle is rejected, in both facet orders. These correctness checks guard coordinate parsing, the equality/hash contract, reconstruction, and the documented direct-map collision behavior. This executable is a benchmark smoke/correctness harness, not a separate unit-test project. Benchmark timings are observations, not asserted performance thresholds; run Release builds on a representative, otherwise-idle machine when comparing results.
 
 ## Code coverage
 
@@ -220,14 +220,14 @@ The coverage executable compiles the shared GoogleTest source, `HashTable.cpp`, 
 
 ## Validation status
 
-Latest validation evidence after the console construction-error test was added:
+Latest validation evidence after adding the reverse-order collision test:
 
-| Layer | Current evidence |
+| Layer | Current evidence | Notes |
 |---|---|---|
-| Build | x64 Release test, benchmark, and coverage projects built successfully | The full solution was not rebuilt in this validation pass |
-| GoogleTest | x64 Release run: **95/95 passed** in the unit-test executable | Entry point is called in-process; does not validate shell quoting or establish safety for malformed/untrusted triangle input |
-| Benchmarks | Benchmark project built successfully; the smoke workload was not rerun in this validation pass | Smoke timings are not a statistically controlled baseline or performance gate |
-| Coverage tests | Coverage project executable ran **95/95 passed** | Full `Run-Coverage.ps1` collection and thresholds were not rerun; previously recorded percentages predate this test change |
+| Build | Full solution build succeeded | x64 Release configuration |
+| GoogleTest | x64 Release run: **96/96 passed** in the unit-test executable | Entry point is called in-process; does not validate shell quoting or establish safety for malformed/untrusted triangle input |
+| Benchmarks | x64 Release smoke run succeeded with one construction run and 32 lookup iterations | Smoke timings are not a statistically controlled baseline or performance gate |
+| Coverage tests | Instrumented executable ran **96/96 passed**; coverage gate passed at **96.48% lines / 97.91% blocks** | Per-source coverage thresholds also passed; report is generated by `Run-Coverage.ps1` |
 
 The coverage executable compiles the same GoogleTest source as the unit-test executable, so unit cases—including bounded-source-range parser coverage and malformed reconstruction state—are automatically exercised under instrumentation. The current suite and benchmark harness cover the documented lookup/hash behavior, reconstruction, skipped malformed records, negative scientific notation, and collision behavior. Current tests characterize skipped malformed/incomplete input; they do not establish that silently accepting malformed STL is suitable for production. Add rejection tests if the base parser is hardened.
 

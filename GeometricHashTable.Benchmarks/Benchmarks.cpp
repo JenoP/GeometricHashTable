@@ -503,11 +503,23 @@ void RunCollisionLookupBenchmarks(std::size_t iterations)
 	HashTable table(1);
 	table.Construct(file.path().string());
 
-	const Triangle retained = BuildTriangle(0, 0, 0, 1, 0, 0, 0, 1, 0);
-	const Triangle displaced = BuildTriangle(5, 5, 0, 6, 5, 0, 5, 6, 0);
+	const Triangle originTriangle = BuildTriangle(0, 0, 0, 1, 0, 0, 0, 1, 0);
+	const Triangle offsetTriangle = BuildTriangle(5, 5, 0, 6, 5, 0, 5, 6, 0);
 	std::cout << "\nDirect-map collision lookup validation (" << iterations << " iterations)\n";
-	RunLookupBenchmark("lookup-one-bucket-primary-hit", table, retained, iterations, true);
-	RunLookupBenchmark("lookup-one-bucket-displaced-miss", table, displaced, iterations, false);
+	RunLookupBenchmark("lookup-one-bucket-primary-hit", table, originTriangle, iterations, true);
+	RunLookupBenchmark("lookup-one-bucket-displaced-miss", table, offsetTriangle, iterations, false);
+
+	TemporaryStlFile reversedFile(
+		"solid reversed_collision\n"
+		" outer loop\n  vertex 5 5 0\n  vertex 6 5 0\n  vertex 5 6 0\n endloop\n"
+		" outer loop\n  vertex 0 0 0\n  vertex 1 0 0\n  vertex 0 1 0\n endloop\n"
+		"endsolid reversed_collision\n");
+	HashTable reversedTable(1);
+	reversedTable.Construct(reversedFile.path().string());
+	RunLookupBenchmark("lookup-one-bucket-reversed-primary-hit", reversedTable,
+		offsetTriangle, iterations, true);
+	RunLookupBenchmark("lookup-one-bucket-reversed-displaced-miss", reversedTable,
+		originTriangle, iterations, false);
 }
 
 int RunLookupBenchmarks(const BenchmarkOptions& options)
