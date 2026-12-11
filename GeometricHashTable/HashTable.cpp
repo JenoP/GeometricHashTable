@@ -52,8 +52,7 @@ void HashTable::_ConstructTriangle(std::ifstream& stlFileStream)
 
 	while (std::getline(stlFileStream >> std::ws, stlLine))
 	{
-		if (stlLine.starts_with(detail::VERTEX_STR) &&
-			index < detail::TRIANGLE_VERTEX_COUNT)
+		if (stlLine.starts_with(detail::VERTEX_STR))
 		{
 			GetVertex(stlLine, triangle[index++]);
 
@@ -66,6 +65,7 @@ void HashTable::_ConstructTriangle(std::ifstream& stlFileStream)
 				}
 
 				index = 0;
+				continue;
 			}
 		}
 	}

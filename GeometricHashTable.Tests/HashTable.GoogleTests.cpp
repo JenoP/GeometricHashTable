@@ -77,6 +77,28 @@ private:
 	std::filesystem::path m_path;
 };
 
+class TemporaryStlDirectory {
+public:
+	TemporaryStlDirectory()
+		: m_path(std::filesystem::temp_directory_path() /
+			("GeometricHashTable.GoogleTests.Directory." +
+			 std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()))) {
+		if (!std::filesystem::create_directory(m_path)) {
+			throw std::runtime_error("Unable to create temporary STL directory: " + m_path.string());
+		}
+	}
+
+	~TemporaryStlDirectory() {
+		std::error_code error;
+		std::filesystem::remove(m_path, error);
+	}
+
+	const std::filesystem::path& path() const { return m_path; }
+
+private:
+	std::filesystem::path m_path;
+};
+
 Triangle BuildTriangle(double x1, double y1, double z1,
 					   double x2, double y2, double z2,
 					   double x3, double y3, double z3) {
@@ -235,6 +257,17 @@ TEST(ConsoleTests, ReportsQueryConversionExceptionAndReturnsFailure) {
 	EXPECT_NE(result.standardError.find("Exception:"), std::string::npos);
 	EXPECT_NE(result.standardOutput.find("Hash table construction:"), std::string::npos);
 	EXPECT_EQ(result.standardOutput.find("Given triangle"), std::string::npos);
+}
+
+TEST(ConsoleTests, ExistingDirectoryReportsConstructionExceptionAndReturnsFailure) {
+	TemporaryStlDirectory directory;
+	const ConsoleResult result = RunConsole({
+		"GeometricHashTable.exe", directory.path().string(), "{{0,0,0}{1,0,0}{0,1,0}}" });
+
+	EXPECT_EQ(result.exitCode, EXIT_FAILURE);
+	EXPECT_TRUE(result.standardOutput.empty());
+	EXPECT_NE(result.standardError.find("Exception: Unable to open given STL file."),
+		std::string::npos);
 }
 
 TEST(Point3Tests, DefaultAndQuantizedCellEquality) {

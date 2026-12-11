@@ -118,17 +118,17 @@ Run the GoogleTest executable directly:
 .\x64\Release\GeometricHashTable.Tests.exe
 ```
 
-The shared GoogleTest source contains 94 tests across six suites. The unit-test and coverage projects compile the console `main.cpp` with its entry point renamed, allowing the actual command-line orchestration to be exercised in-process while keeping the production console target unchanged. Coverage runs execute the same tests against instrumented library and console source.
+The shared GoogleTest source contains 95 tests across six suites. The unit-test and coverage projects compile the console `main.cpp` with its entry point renamed, allowing the actual command-line orchestration to be exercised in-process while keeping the production console target unchanged. Coverage runs execute the same tests against instrumented library and console source.
 
 | Suite | Tests |
 |---|---:|
-| `ConsoleTests` | 8 |
+| `ConsoleTests` | 9 |
 | `Point3Tests` | 8 |
 | `TriangleTests` | 5 |
 | `VertexParsingTests` | 14 |
 | `HashTests` | 20 |
 | `HashTableTests` | 39 |
-| **Total** | **94** |
+| **Total** | **95** |
 
 The tests cover, among other cases:
 
@@ -148,7 +148,7 @@ The tests cover, among other cases:
 - same-cell and adjacent-cell hash-table lookups, including coordinates differing by less than `1e-6` but quantizing differently
 - initial construction; same-file, different-file, and empty-file reconstruction; replacement of an occupied one-bucket slot; preservation of existing data after a file-open failure; and replacement-table partial state after malformed numeric input interrupts reconstruction
 - known and missing triangles in the included 100,000-facet STL fixture
-- console entry-point argument-count, extra-argument and missing-file handling (invalid invocations return failure and print the current `Usage:` and `Example:` text); successful hit/miss output and exit codes; the current behavior of skipping non-vertex construction records; scientific-notation query parsing with vertex normalization; and a bounded malformed numeric token that reaches the query-conversion exception handler
+- console entry-point argument-count, extra-argument and missing-file handling (invalid invocations return failure and print the current `Usage:` and `Example:` text); successful hit/miss output and exit codes; the current behavior of skipping non-vertex construction records; scientific-notation query parsing with vertex normalization; a bounded malformed numeric token that reaches the query-conversion exception handler; and an existing directory path that reaches the STL-open failure handler
 - STL construction continues collecting three vertex records when unrelated non-vertex records occur between them
 
 The console tests invoke the real entry-point function in-process; they do not spawn the built executable or test operating-system shell quoting. Empty or unterminated triangle strings are not passed to the current parser because its scan has no end-of-input bound; add those cases after that production behavior is hardened. Likewise, tests avoid calling `GetVertex()` with strings shorter than the assumed prefix offset.
@@ -220,14 +220,14 @@ The coverage executable compiles the shared GoogleTest source, `HashTable.cpp`, 
 
 ## Validation status
 
-Latest validation evidence for the current test changes:
+Latest validation evidence after the console construction-error test was added:
 
 | Layer | Current evidence |
 |---|---|---|
-| Build | Solution build succeeded | Validated with the installed Visual Studio C++ toolchain |
-| GoogleTest | x64 Release run: **94/94 passed** across console entry-point, point, triangle, parser, hash, and hash-table behavior | Entry point is called in-process; does not validate shell quoting or establish safety for malformed/untrusted triangle input |
-| Benchmarks | x64 Release smoke workload completed successfully with 1 construction run and 32 lookup iterations, including reused-table empty reconstruction | Smoke timings are not a statistically controlled baseline or performance gate |
-| Coverage tests | `Run-Coverage.ps1 -Configuration Debug -Platform x64` completed: **94/94 passed**, **96.48% lines / 97.92% blocks overall**; console `main.cpp` reached **94.12% lines / 96.58% blocks** | Coverage is not proof of correctness and must be refreshed after future source or test changes |
+| Build | x64 Release test, benchmark, and coverage projects built successfully | The full solution was not rebuilt in this validation pass |
+| GoogleTest | x64 Release run: **95/95 passed** in the unit-test executable | Entry point is called in-process; does not validate shell quoting or establish safety for malformed/untrusted triangle input |
+| Benchmarks | Benchmark project built successfully; the smoke workload was not rerun in this validation pass | Smoke timings are not a statistically controlled baseline or performance gate |
+| Coverage tests | Coverage project executable ran **95/95 passed** | Full `Run-Coverage.ps1` collection and thresholds were not rerun; previously recorded percentages predate this test change |
 
 The coverage executable compiles the same GoogleTest source as the unit-test executable, so unit cases—including bounded-source-range parser coverage and malformed reconstruction state—are automatically exercised under instrumentation. The current suite and benchmark harness cover the documented lookup/hash behavior, reconstruction, skipped malformed records, negative scientific notation, and collision behavior. Current tests characterize skipped malformed/incomplete input; they do not establish that silently accepting malformed STL is suitable for production. Add rejection tests if the base parser is hardened.
 
