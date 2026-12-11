@@ -24,7 +24,7 @@ void HashTable::_Initialize(const std::string& stlFileStr, std::ifstream& stlFil
 	// Disable buffering to reduce memory overhead.
 	stlFileStream.rdbuf()->pubsetbuf(nullptr, 0);
 
-	stlFileStream.open(stlFileStr.data());
+	stlFileStream.open(stlFileStr);
 	if (!stlFileStream.is_open())
 	{
 		throw std::invalid_argument("Unable to open given STL file.");

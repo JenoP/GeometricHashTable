@@ -602,6 +602,22 @@ TEST(HashTableTests, SupportsNegativeCoordinatesAndDegenerateTriangles) {
 	EXPECT_TRUE(table.Lookup(BuildTriangle(0, 0, 0, 0, 0, 0, 0, 0, 0)));
 }
 
+TEST(HashTableTests, LookupSupportsTrianglesWithTwoRepeatedVertices) {
+	TemporaryStlFile file(
+		"solid repeated_vertex\n"
+		" outer loop\n"
+		"  vertex 0 0 0\n"
+		"  vertex 0 0 0\n"
+		"  vertex 1 0 0\n"
+		" endloop\n"
+		"endsolid repeated_vertex\n");
+	HashTable table(1'000'000);
+	table.Construct(file.path().string());
+
+	EXPECT_TRUE(table.Lookup(BuildTriangle(0, 0, 0, 0, 0, 0, 1, 0, 0)));
+	EXPECT_TRUE(table.Lookup(BuildTriangle(1, 0, 0, 0.0000001, 0, 0, 0, 0, 0)));
+}
+
 TEST(HashTableTests, ConstructsAndLooksUpNegativeScientificNotationVertices) {
 	TemporaryStlFile file(
 		"solid negative_scientific\n"

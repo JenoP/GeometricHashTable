@@ -493,6 +493,30 @@ void RunInterleavedRecordLookupBenchmarks(std::size_t iterations)
 	RunLookupBenchmark("lookup-interleaved-record-miss", table, absent, iterations, false);
 }
 
+void RunRepeatedVertexLookupBenchmarks(std::size_t iterations)
+{
+	TemporaryStlFile file(
+		"solid repeated_vertex\n"
+		" outer loop\n"
+		"  vertex 0 0 0\n"
+		"  vertex 0 0 0\n"
+		"  vertex 1 0 0\n"
+		" endloop\n"
+		"endsolid repeated_vertex\n");
+	HashTable table(4'096);
+	table.Construct(file.path().string());
+
+	const Triangle repeatedVertexHit = BuildTriangle(0, 0, 0, 0, 0, 0, 1, 0, 0);
+	const Triangle sameCellHit = BuildTriangle(1, 0, 0, 0.0000001, 0, 0, 0, 0, 0);
+	const Triangle missing = BuildTriangle(0, 0, 0, 0, 0, 0, 2, 0, 0);
+	std::cout << "\nRepeated-vertex triangle lookup validation (" << iterations << " iterations)\n";
+	RunLookupBenchmark("lookup-repeated-vertex-hit", table,
+		repeatedVertexHit, iterations, true);
+	RunLookupBenchmark("lookup-repeated-vertex-same-cell-hit", table,
+		sameCellHit, iterations, true);
+	RunLookupBenchmark("lookup-repeated-vertex-miss", table, missing, iterations, false);
+}
+
 void RunCollisionLookupBenchmarks(std::size_t iterations)
 {
 	TemporaryStlFile file(
@@ -526,6 +550,7 @@ int RunLookupBenchmarks(const BenchmarkOptions& options)
 {
 	RunNegativeScientificLookupBenchmarks(options.lookupIterations);
 	RunInterleavedRecordLookupBenchmarks(options.lookupIterations);
+	RunRepeatedVertexLookupBenchmarks(options.lookupIterations);
 	RunCollisionLookupBenchmarks(options.lookupIterations);
 
 	HashTable table(TABLE_SIZE);
