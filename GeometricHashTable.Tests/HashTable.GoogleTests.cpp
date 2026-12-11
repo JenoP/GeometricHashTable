@@ -255,7 +255,7 @@ TEST(ConsoleTests, ReportsQueryConversionExceptionAndReturnsFailure) {
 
 	EXPECT_EQ(result.exitCode, EXIT_FAILURE);
 	EXPECT_NE(result.standardError.find("Exception:"), std::string::npos);
-	EXPECT_NE(result.standardOutput.find("Hash table construction:"), std::string::npos);
+	EXPECT_EQ(result.standardOutput.find("Hash table construction:"), std::string::npos);
 	EXPECT_EQ(result.standardOutput.find("Given triangle"), std::string::npos);
 }
 
@@ -1367,6 +1367,26 @@ TEST(HashTableTests, ExactNegativeToleranceBoundaryMatchesSameQuantizedCell) {
 
 	EXPECT_TRUE(table.Lookup(exactNegativeBoundary));
 	EXPECT_FALSE(table.Lookup(outsideNegativeBoundary));
+}
+
+TEST(HashTableTests, MalformedFirstReconstructionClearsPreviousContents) {
+	TemporaryStlFile original(
+		"solid original\n"
+		" outer loop\n  vertex 0 0 0\n  vertex 1 0 0\n  vertex 0 1 0\n endloop\n"
+		"endsolid original\n");
+	TemporaryStlFile malformedReplacement(
+		"solid malformed_replacement\n"
+		" outer loop\n  vertex invalid 5 5\n endloop\n"
+		"endsolid malformed_replacement\n");
+	HashTable table(1'000'000);
+	const Triangle originalTriangle = BuildTriangle(0, 0, 0, 1, 0, 0, 0, 1, 0);
+
+	table.Construct(original.path().string());
+	ASSERT_TRUE(table.Lookup(originalTriangle));
+
+	EXPECT_THROW(table.Construct(malformedReplacement.path().string()), std::runtime_error);
+	EXPECT_FALSE(table.Lookup(originalTriangle));
+	EXPECT_FALSE(table.Lookup(BuildTriangle(5, 5, 0, 6, 5, 0, 5, 6, 0)));
 }
 
 TEST(HashTableTests, NearAndOutsideToleranceRemainDistinctAcrossAllAxes) {

@@ -307,6 +307,36 @@ int RunConstructionBenchmarks(const BenchmarkOptions& options)
 		}
 
 		PrintSummary("construct-reuse-empty-table-1m", Summarize(emptyReuseSamples), " ms");
+
+		TemporaryStlFile replacementStl(
+			"solid replacement\n"
+			" outer loop\n  vertex 5 5 0\n  vertex 6 5 0\n  vertex 5 6 0\n endloop\n"
+			"endsolid replacement\n");
+		const Triangle replacementTriangle = BuildTriangle(5, 5, 0, 6, 5, 0, 5, 6, 0);
+		std::vector<double> replacementSamples;
+		replacementSamples.reserve(options.constructionIterations);
+		for (std::size_t iteration = 0; iteration < options.constructionIterations; ++iteration)
+		{
+			const auto start = Clock::now();
+			reusedTable.Construct(replacementStl.path().string());
+			const auto end = Clock::now();
+			replacementSamples.push_back(
+				std::chrono::duration_cast<Duration>(end - start).count() / 1'000'000.0);
+			if (!reusedTable.Lookup(replacementTriangle) || reusedTable.Lookup(sampleTriangle))
+				throw std::runtime_error("Replacement reconstruction benchmark retained incorrect table state.");
+		}
+		PrintSummary("construct-reuse-replacement-table-1m", Summarize(replacementSamples), " ms");
+
+		try
+		{
+			reusedTable.Construct("benchmark_missing_reconstruction_file.stl");
+			throw std::runtime_error("Missing reconstruction benchmark unexpectedly succeeded.");
+		}
+		catch (const std::invalid_argument&)
+		{
+			if (!reusedTable.Lookup(replacementTriangle))
+				throw std::runtime_error("Missing reconstruction benchmark discarded previous table state.");
+		}
 	}
 
 	for (const uint32_t tableSize : { 250'000u, 4'000'000u })
@@ -762,20 +792,33 @@ void RunHashBenchmarks(std::size_t iterations)
 		<< 1'000'000'000.0 / pointNs << " hashes/sec"
 		<< " checksum=" << pointChecksum << '\n';
 
+	const std::uint32_t permutationExpected = hashTriangle(a, b, c, TABLE_SIZE, 1e-6, true);
+	if (permutationExpected != hashTriangle(a, c, b, TABLE_SIZE, 1e-6, true) ||
+		permutationExpected != hashTriangle(b, a, c, TABLE_SIZE, 1e-6, true) ||
+		permutationExpected != hashTriangle(b, c, a, TABLE_SIZE, 1e-6, true) ||
+		permutationExpected != hashTriangle(c, a, b, TABLE_SIZE, 1e-6, true) ||
+		permutationExpected != hashTriangle(c, b, a, TABLE_SIZE, 1e-6, true))
+	{
+		throw std::runtime_error("Triangle hash permutation benchmark validation failed.");
+	}
+
 	std::uint64_t permutationChecksum = 0;
 	const auto permutationStart = Clock::now();
 	for (std::size_t index = 0; index < iterations; ++index)
 	{
 		permutationChecksum += hashTriangle(a, b, c, TABLE_SIZE, 1e-6, true);
+		permutationChecksum += hashTriangle(a, c, b, TABLE_SIZE, 1e-6, true);
+		permutationChecksum += hashTriangle(b, a, c, TABLE_SIZE, 1e-6, true);
 		permutationChecksum += hashTriangle(b, c, a, TABLE_SIZE, 1e-6, true);
 		permutationChecksum += hashTriangle(c, a, b, TABLE_SIZE, 1e-6, true);
+		permutationChecksum += hashTriangle(c, b, a, TABLE_SIZE, 1e-6, true);
 	}
 	const auto permutationEnd = Clock::now();
 	const double permutationNs = std::chrono::duration_cast<Duration>(
 		permutationEnd - permutationStart).count() /
-		(static_cast<double>(iterations) * 3.0);
+		(static_cast<double>(iterations) * 6.0);
 
-	std::cout << std::left << std::setw(34) << "hashTriangle-three-permutations"
+	std::cout << std::left << std::setw(34) << "hashTriangle-six-permutations"
 		<< std::right << std::fixed << std::setprecision(3)
 		<< " time=" << permutationNs << " ns/op"
 		<< " throughput=" << std::setprecision(2)

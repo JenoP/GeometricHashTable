@@ -118,7 +118,7 @@ Run the GoogleTest executable directly:
 .\x64\Release\GeometricHashTable.Tests.exe
 ```
 
-The shared GoogleTest source contains 96 tests across six suites. The unit-test and coverage projects compile the console `main.cpp` with its entry point renamed, allowing the actual command-line orchestration to be exercised in-process while keeping the production console target unchanged. Coverage runs execute the same tests against instrumented library and console source.
+The shared GoogleTest source contains 98 tests across six suites. The unit-test and coverage projects compile the console `main.cpp` with its entry point renamed, allowing the actual command-line orchestration to be exercised in-process while keeping the production console target unchanged. Coverage runs execute the same tests against instrumented library and console source.
 
 | Suite | Tests |
 |---|---:|
@@ -127,8 +127,8 @@ The shared GoogleTest source contains 96 tests across six suites. The unit-test 
 | `TriangleTests` | 5 |
 | `VertexParsingTests` | 14 |
 | `HashTests` | 20 |
-| `HashTableTests` | 41 |
-| **Total** | **97** |
+| `HashTableTests` | 42 |
+| **Total** | **98** |
 
 The tests cover, among other cases:
 
@@ -146,7 +146,7 @@ The tests cover, among other cases:
 - empty, degenerate (including exactly two repeated vertices), duplicate, and colliding facets; one-bucket collision tests verify the first facet in file order is retained; non-vertex STL records are skipped even between vertex records, incomplete trailing vertex groups are ignored, and malformed numeric data on a matching vertex line raises a conversion error while preserving facets already parsed
 - the ordered-vertex comparison performed by `Lookup()` and the requirement to normalize query triangles
 - same-cell and adjacent-cell hash-table lookups, including coordinates differing by less than `1e-6` but quantizing differently
-- initial construction; same-file, different-file, and empty-file reconstruction; replacement of an occupied one-bucket slot; preservation of existing data after a file-open failure; and replacement-table partial state after malformed numeric input interrupts reconstruction
+- initial construction; same-file, different-file, and empty-file reconstruction; replacement of an occupied one-bucket slot; preservation of existing data after a file-open failure; replacement-table partial state after malformed numeric input interrupts reconstruction; and clearing the table when malformed input appears before the first successfully parsed facet
 - known and missing triangles in the included 100,000-facet STL fixture
 - console entry-point argument-count, extra-argument and missing-file handling (invalid invocations return failure and print the current `Usage:` and `Example:` text); successful hit/miss output and exit codes; the current behavior of skipping non-vertex construction records; scientific-notation query parsing with vertex normalization; a bounded malformed numeric token that reaches the query-conversion exception handler; and an existing directory path that reaches the STL-open failure handler
 - STL construction continues collecting three vertex records when unrelated non-vertex records occur between them
@@ -181,7 +181,7 @@ Use a short smoke workload locally or in CI:
 
 Measured groups include:
 
-- fresh-table construction at 250k, 1m, and 4m buckets, plus repeated construction on a reused table and repeated empty-file reconstruction; facet throughput is based on the actual count of `outer loop` records in the selected fixture
+- fresh-table construction at 250k, 1m, and 4m buckets, plus repeated construction on a reused table and repeated empty-file, replacement-file, and missing-file reconstruction; facet throughput is based on the actual count of `outer loop` records in the selected fixture
 - serial, parallel, and bulk slot initialization
 - exact and explicitly normalized reordered queries, negative scientific-notation STL construction with exact/same-cell hits and adjacent-cell misses along x, y, and z, interleaved non-vertex-record hit/miss checks, repeated-vertex exact/same-cell hit and miss checks, same-quantized-cell hits, adjacent-cell misses, missing, mixed, randomized, and controlled direct-map collision hit/miss workloads
 - order-independent, custom-tolerance, and winding-sensitive triangle hashes, plus point, quantization, mixer, and `GetVertex()` microbenchmarks for ordinary, bounded-input, and negative scientific-notation coordinates
@@ -225,9 +225,9 @@ Latest validation evidence (2026-12-11):
 | Layer | Current evidence | Notes |
 |---|---|---|
 | Build | Full solution build succeeded | x64 Release configuration |
-| GoogleTest | x64 Release run: **97/97 passed** in the unit-test executable | Entry point is called in-process; does not validate shell quoting or establish safety for malformed/untrusted triangle input |
+| GoogleTest | x64 Release run: **98/98 passed** in the unit-test executable | Entry point is called in-process; does not validate shell quoting or establish safety for malformed/untrusted triangle input |
 | Benchmarks | x64 Release smoke run succeeded with one construction run and 32 lookup iterations | Includes repeated-vertex correctness workloads; smoke timings are not a statistically controlled baseline or performance gate |
-| Coverage tests | Instrumented executable ran **97/97 passed**; coverage gate passed at **96.48% lines / 97.90% blocks** | Per-source coverage thresholds also passed; report is generated by `Run-Coverage.ps1` |
+| Coverage tests | Instrumented executable ran **98/98 passed**; coverage gate passed at **96.48% lines / 97.90% blocks** | Per-source coverage thresholds also passed; report is generated by `Run-Coverage.ps1` |
 
 The coverage executable compiles the same GoogleTest source as the unit-test executable, so unit cases—including bounded-source-range parser coverage and malformed reconstruction state—are automatically exercised under instrumentation. The current suite and benchmark harness cover the documented lookup/hash behavior, reconstruction, skipped malformed records, negative scientific notation, and collision behavior. Current tests characterize skipped malformed/incomplete input; they do not establish that silently accepting malformed STL is suitable for production. Add rejection tests if the base parser is hardened.
 
