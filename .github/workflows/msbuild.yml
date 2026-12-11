@@ -52,6 +52,10 @@ jobs:
     - name: Analyze with CodeQL
       uses: github/codeql-action/analyze@v3
 
+    - name: Build Debug configuration
+      working-directory: ${{env.GITHUB_WORKSPACE}}
+      run: msbuild GeometricHashTable.slnx /m /p:Configuration=Debug /p:Platform=x64
+
     - name: Run unit tests
       working-directory: ${{env.GITHUB_WORKSPACE}}
       shell: pwsh
@@ -72,4 +76,16 @@ jobs:
       with:
         name: geometric-hash-table-coverage
         path: ${{ runner.temp }}/coverage.xml
+        if-no-files-found: error
+
+    - name: Package x64 binaries
+      working-directory: ${{env.GITHUB_WORKSPACE}}
+      shell: pwsh
+      run: .\Package-Binaries.ps1 -OutputPath "$env:RUNNER_TEMP\geometric-hash-table-x64-binaries.zip"
+
+    - name: Upload x64 binaries
+      uses: actions/upload-artifact@v4
+      with:
+        name: geometric-hash-table-x64-binaries
+        path: ${{ runner.temp }}/geometric-hash-table-x64-binaries.zip
         if-no-files-found: error

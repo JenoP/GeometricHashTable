@@ -45,8 +45,8 @@ static inline uint32_t Hash(const Triangle& triangle, const uint32_t maxEntries)
 
 void HashTable::_ConstructTriangle(std::ifstream& stlFileStream)
 {
-	Triangle triangle;
 	std::string stlLine;
+	Triangle triangle;
 
 	auto index = 0;
 
