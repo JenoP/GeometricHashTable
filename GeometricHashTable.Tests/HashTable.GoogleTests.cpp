@@ -1059,6 +1059,28 @@ TEST(HashTableTests, MalformedVertexRecordThrowsAfterPreservingParsedFacets) {
 	EXPECT_FALSE(table.Lookup(BuildTriangle(2, 2, 2, 3, 2, 2, 2, 3, 2)));
 }
 
+TEST(HashTableTests, MalformedReconstructionLeavesOnlyItsSuccessfullyParsedPrefix) {
+	TemporaryStlFile original(
+		"solid original\n"
+		" outer loop\n  vertex 0 0 0\n  vertex 1 0 0\n  vertex 0 1 0\n endloop\n"
+		"endsolid original\n");
+	TemporaryStlFile malformedReplacement(
+		"solid replacement\n"
+		" outer loop\n  vertex 5 5 0\n  vertex 6 5 0\n  vertex 5 6 0\n endloop\n"
+		" outer loop\n  vertex invalid 7 7\n endloop\n"
+		"endsolid replacement\n");
+	HashTable table(1);
+	const Triangle originalTriangle = BuildTriangle(0, 0, 0, 1, 0, 0, 0, 1, 0);
+	const Triangle parsedReplacement = BuildTriangle(5, 5, 0, 6, 5, 0, 5, 6, 0);
+
+	table.Construct(original.path().string());
+	ASSERT_TRUE(table.Lookup(originalTriangle));
+
+	EXPECT_THROW(table.Construct(malformedReplacement.path().string()), std::runtime_error);
+	EXPECT_FALSE(table.Lookup(originalTriangle));
+	EXPECT_TRUE(table.Lookup(parsedReplacement));
+}
+
 TEST(HashTableTests, MalformedLaterRecordDoesNotRemoveEarlierInsertedTriangle) {
 	TemporaryStlFile file(
 		"solid partial\n"

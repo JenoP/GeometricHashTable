@@ -291,6 +291,22 @@ int RunConstructionBenchmarks(const BenchmarkOptions& options)
 		}
 
 		PrintSummary("construct-reuse-table-1m", Summarize(reuseSamples), " ms", facetsPerRun, true);
+
+		TemporaryStlFile emptyStl("solid empty\nendsolid empty\n");
+		std::vector<double> emptyReuseSamples;
+		emptyReuseSamples.reserve(options.constructionIterations);
+		for (std::size_t iteration = 0; iteration < options.constructionIterations; ++iteration)
+		{
+			const auto start = Clock::now();
+			reusedTable.Construct(emptyStl.path().string());
+			const auto end = Clock::now();
+			emptyReuseSamples.push_back(
+				std::chrono::duration_cast<Duration>(end - start).count() / 1'000'000.0);
+			if (reusedTable.Lookup(sampleTriangle))
+				throw std::runtime_error("Empty reconstruction benchmark retained a previous triangle.");
+		}
+
+		PrintSummary("construct-reuse-empty-table-1m", Summarize(emptyReuseSamples), " ms");
 	}
 
 	for (const uint32_t tableSize : { 250'000u, 4'000'000u })

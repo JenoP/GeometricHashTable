@@ -52,22 +52,21 @@ void HashTable::_ConstructTriangle(std::ifstream& stlFileStream)
 
 	while (std::getline(stlFileStream >> std::ws, stlLine))
 	{
-		if (stlLine.starts_with(detail::VERTEX_STR))
+		if (stlLine.starts_with(detail::VERTEX_STR) &&
+			index < detail::TRIANGLE_VERTEX_COUNT)
 		{
 			GetVertex(stlLine, triangle[index++]);
 
-			if (index < detail::TRIANGLE_VERTEX_COUNT)
+			if (index == detail::TRIANGLE_VERTEX_COUNT)
 			{
-				continue;
-			}
+				auto& slot = m_Triangles[Hash(triangle, m_maxEntries)];
+				if (!slot)
+				{
+					slot = triangle.GetNormalizedTriangle();
+				}
 
-			auto& slot = m_Triangles[Hash(triangle, m_maxEntries)];
-			if (!slot)
-			{
-				slot = triangle.GetNormalizedTriangle();
+				index = 0;
 			}
-
-			index = 0;
 		}
 	}
 }
