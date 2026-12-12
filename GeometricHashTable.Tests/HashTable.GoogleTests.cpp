@@ -134,7 +134,7 @@ TEST(ConsoleTests, InvalidArgumentCountsAndMissingFilesShowUsageAndFail) {
 	const auto expectUsageAndFailure = [](const ConsoleResult& result) {
 		EXPECT_EQ(result.exitCode, EXIT_FAILURE);
 		EXPECT_NE(result.standardOutput.find(
-			"Usage: GeometricHashTable.exe <input Geometric STL file> <triangle>"),
+			"Usage: GeometricHashTable.exe <geometric stl file> <triangle>"),
 			std::string::npos);
 		EXPECT_NE(result.standardOutput.find("Example:"), std::string::npos);
 		EXPECT_TRUE(result.standardError.empty());
