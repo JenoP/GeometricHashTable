@@ -10,7 +10,7 @@ using namespace std;
 
 
 static constexpr auto CMD_LINE_USAGE =
-"Usage: GeometricHashTable.exe <Geometric STL file> <triangle>\n\n"
+"Usage: GeometricHashTable.exe <geometric STL file> <triangle>\n\n"
 "Example:\n"
 "  GeometricHashTable.exe wavy_surface_100000.stl "
 "{{0.000000e+00,0.000000e+00,0.000000e+00}"
