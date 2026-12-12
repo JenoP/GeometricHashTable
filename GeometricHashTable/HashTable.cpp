@@ -47,24 +47,22 @@ void HashTable::_ConstructTriangle(std::ifstream& stlFileStream)
 {
 	std::string stlLine;
 	Triangle triangle;
-
 	auto index = 0;
+
+	using namespace detail;
 
 	while (std::getline(stlFileStream >> std::ws, stlLine))
 	{
-		if (stlLine.starts_with(detail::VERTEX_STR))
+		if (stlLine.starts_with(VERTEX_STR))
 		{
-			GetVertex(stlLine, triangle[index++]);
-
-			if (index == detail::TRIANGLE_VERTEX_COUNT)
+			GetVertex(stlLine, triangle[index++ % TRIANGLE_VERTEX_COUNT]);
+		}
+		else if (stlLine.starts_with(END_LOOP_STR))
+		{
+			auto& slot = m_Triangles[Hash(triangle, m_maxEntries)];
+			if (!slot)
 			{
-				auto& slot = m_Triangles[Hash(triangle, m_maxEntries)];
-				if (!slot)
-				{
-					slot = triangle.GetNormalizedTriangle();
-				}
-
-				index = 0;
+				slot = triangle.GetNormalizedTriangle();
 			}
 		}
 	}

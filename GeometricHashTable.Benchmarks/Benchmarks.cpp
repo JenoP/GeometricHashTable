@@ -510,8 +510,8 @@ void RunInterleavedRecordLookupBenchmarks(std::size_t iterations)
 		"  vertex 0 0 0\n"
 		"  facet normal 0 0 1\n"
 		"  vertex 1 0 0\n"
-		"  endloop\n"
 		"  vertex 0 1 0\n"
+		"  endloop\n"
 		"endsolid interleaved_records\n");
 	HashTable table(4'096);
 	table.Construct(file.path().string());
@@ -521,6 +521,18 @@ void RunInterleavedRecordLookupBenchmarks(std::size_t iterations)
 	std::cout << "\nInterleaved STL record lookup validation (" << iterations << " iterations)\n";
 	RunLookupBenchmark("lookup-interleaved-record-hit", table, retained, iterations, true);
 	RunLookupBenchmark("lookup-interleaved-record-miss", table, absent, iterations, false);
+
+	TemporaryStlFile incompleteThenValid(
+		"solid incomplete_then_valid\n"
+		" outer loop\n  vertex 20 20 20\n  vertex 21 20 20\n endloop\n"
+		" outer loop\n  vertex 0 0 0\n  vertex 1 0 0\n  vertex 0 1 0\n endloop\n"
+		"endsolid incomplete_then_valid\n");
+	HashTable recoveryTable(4'096);
+	recoveryTable.Construct(incompleteThenValid.path().string());
+	const Triangle followingFacet = BuildTriangle(0, 0, 0, 1, 0, 0, 0, 1, 0);
+	std::cout << "\nIncomplete-facet recovery validation (" << iterations << " iterations)\n";
+	RunLookupBenchmark("lookup-after-incomplete-facet-hit", recoveryTable,
+		followingFacet, iterations, true);
 }
 
 void RunRepeatedVertexLookupBenchmarks(std::size_t iterations)

@@ -589,6 +589,20 @@ TEST(HashTableTests, MalformedAndIncompleteFacetRecordsAreIgnored) {
 	EXPECT_FALSE(incompleteTable.Lookup(BuildTriangle(0, 0, 0, 1, 0, 0, 0, 1, 0)));
 }
 
+TEST(HashTableTests, FollowingValidFacetRemainsLookupableAfterIncompleteFacet) {
+	TemporaryStlFile file(
+		"solid incomplete_then_valid\n"
+		" outer loop\n  vertex 20 20 20\n  vertex 21 20 20\n endloop\n"
+		" outer loop\n  vertex 0 0 0\n  vertex 1 0 0\n  vertex 0 1 0\n endloop\n"
+		"endsolid incomplete_then_valid\n");
+	HashTable table(1'000'000);
+	const Triangle validTriangle = BuildTriangle(0, 0, 0, 1, 0, 0, 0, 1, 0);
+
+	table.Construct(file.path().string());
+
+	EXPECT_TRUE(table.Lookup(validTriangle));
+}
+
 TEST(HashTableTests, SupportsNegativeCoordinatesAndDegenerateTriangles) {
 	TemporaryStlFile file(
 		"solid edge\n"
@@ -826,11 +840,11 @@ TEST(VertexParsingTests, RejectsIncompleteScientificNotationBeforeFinalCoordinat
 	EXPECT_THROW(GetVertex("vertex 1 2e 0", point), std::runtime_error);
 }
 
-TEST(VertexParsingTests, MalformedNumericCoordinatesThrow) {
+TEST(VertexParsingTests, MalformedNumericCoordinatesThrowSystemError) {
 	Point3 point;
-	EXPECT_THROW(GetVertex("vertex invalid 0 0", point), std::runtime_error);
-	EXPECT_THROW(GetVertex("vertex 1 invalid 0", point), std::runtime_error);
-	EXPECT_THROW(GetVertex("vertex 1 2 invalid", point), std::runtime_error);
+	EXPECT_THROW(GetVertex("vertex invalid 0 0", point), std::system_error);
+	EXPECT_THROW(GetVertex("vertex 1 invalid 0", point), std::system_error);
+	EXPECT_THROW(GetVertex("vertex 1 2 invalid", point), std::system_error);
 }
 
 TEST(VertexParsingTests, EarlierCoordinatesRemainAssignedWhenLaterParsingFails) {
@@ -1100,8 +1114,8 @@ TEST(HashTableTests, NonVertexRecordsBetweenVerticesAreSkipped) {
 		"  vertex 0 0 0\n"
 		"  facet normal 0 0 1\n"
 		"  vertex 1 0 0\n"
-		"  endloop\n"
 		"  vertex 0 1 0\n"
+		"  endloop\n"
 		"endsolid interleaved_records\n");
 	HashTable table(1'000'000);
 
