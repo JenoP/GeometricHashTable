@@ -563,6 +563,29 @@ TEST(HashTableTests, ReconstructingSameStlKeepsItsTrianglesLookupable) {
 	EXPECT_TRUE(table.Lookup(triangle));
 }
 
+TEST(HashTableTests, IndependentlyConstructedTablesKeepSeparateContents) {
+	TemporaryStlFile firstFile(
+		"solid first\n outer loop\n  vertex 0 0 0\n  vertex 1 0 0\n  vertex 0 1 0\n endloop\nendsolid first\n");
+	TemporaryStlFile secondFile(
+		"solid second\n outer loop\n  vertex 5 5 0\n  vertex 6 5 0\n  vertex 5 6 0\n endloop\nendsolid second\n");
+	TemporaryStlFile emptyFile("solid empty\nendsolid empty\n");
+	HashTable firstTable(65'536);
+	HashTable secondTable(65'536);
+	const Triangle firstTriangle = BuildTriangle(0, 0, 0, 1, 0, 0, 0, 1, 0);
+	const Triangle secondTriangle = BuildTriangle(5, 5, 0, 6, 5, 0, 5, 6, 0);
+
+	firstTable.Construct(firstFile.path().string());
+	secondTable.Construct(secondFile.path().string());
+	EXPECT_TRUE(firstTable.Lookup(firstTriangle));
+	EXPECT_FALSE(firstTable.Lookup(secondTriangle));
+	EXPECT_FALSE(secondTable.Lookup(firstTriangle));
+	ASSERT_TRUE(secondTable.Lookup(secondTriangle));
+
+	firstTable.Construct(emptyFile.path().string());
+	EXPECT_FALSE(firstTable.Lookup(firstTriangle));
+	EXPECT_TRUE(secondTable.Lookup(secondTriangle));
+}
+
 TEST(HashTableTests, CollisionsRetainOnlyPrimarySlot) {
 	TemporaryStlFile file(
 		"solid collisions\n"

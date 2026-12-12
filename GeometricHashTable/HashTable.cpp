@@ -71,6 +71,6 @@ void HashTable::_ConstructTriangle(std::ifstream& stlFileStream)
 
 bool HashTable::Lookup(const Triangle& triangle) const
 {
-	const auto& otherTriangle = m_Triangles[Hash(triangle, m_maxEntries)];
-	return otherTriangle && *otherTriangle == triangle;
+	const auto& stored = m_Triangles[Hash(triangle, m_maxEntries)];
+	return stored && *stored == triangle;
 }

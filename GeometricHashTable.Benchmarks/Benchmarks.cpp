@@ -237,6 +237,33 @@ void RunInitializationBenchmarks(const BenchmarkOptions& options)
 	RunInitializationStrategy("init-slots-bulk-zero", options, InitializeSlotsWithBulkZero);
 }
 
+void RunIndependentTableValidation()
+{
+	TemporaryStlFile firstFile(
+		"solid first\n outer loop\n  vertex 0 0 0\n  vertex 1 0 0\n  vertex 0 1 0\n endloop\nendsolid first\n");
+	TemporaryStlFile secondFile(
+		"solid second\n outer loop\n  vertex 5 5 0\n  vertex 6 5 0\n  vertex 5 6 0\n endloop\nendsolid second\n");
+	TemporaryStlFile emptyFile("solid empty\nendsolid empty\n");
+	const Triangle firstTriangle = BuildTriangle(0, 0, 0, 1, 0, 0, 0, 1, 0);
+	const Triangle secondTriangle = BuildTriangle(5, 5, 0, 6, 5, 0, 5, 6, 0);
+	HashTable firstTable(65'536);
+	HashTable secondTable(65'536);
+
+	firstTable.Construct(firstFile.path().string());
+	secondTable.Construct(secondFile.path().string());
+	if (!firstTable.Lookup(firstTriangle) || firstTable.Lookup(secondTriangle) ||
+		secondTable.Lookup(firstTriangle) || !secondTable.Lookup(secondTriangle))
+	{
+		throw std::runtime_error("Independent-table benchmark validation failed before reconstruction.");
+	}
+
+	firstTable.Construct(emptyFile.path().string());
+	if (firstTable.Lookup(firstTriangle) || !secondTable.Lookup(secondTriangle))
+		throw std::runtime_error("Independent-table benchmark validation failed after reconstruction.");
+
+	std::cout << "independent-table-isolation: passed\n";
+}
+
 int RunConstructionBenchmarks(const BenchmarkOptions& options)
 {
 	if (!std::filesystem::exists(options.stlPath))
@@ -245,6 +272,7 @@ int RunConstructionBenchmarks(const BenchmarkOptions& options)
 		return 1;
 	}
 
+	RunIndependentTableValidation();
 	const std::size_t facetCount = CountStlFacets(options.stlPath);
 	const double facetsPerRun = static_cast<double>(facetCount);
 	std::vector<double> samples;
