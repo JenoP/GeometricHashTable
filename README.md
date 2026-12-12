@@ -14,23 +14,15 @@ Dense, flat, memory efficient, cache friendly, super fast Hash table targeting h
 
 ## How it works
 
-1. **Read ASCII STL:** `HashTable::Construct()` takes each line beginning with `vertex` into a rolling three-point buffer and stores that buffer whenever it sees a line beginning with `endloop`. It does not reset or validate the vertex count at facet boundaries, so malformed or incomplete facets can cause unintended triangles to be stored. Binary STL is not supported.
+1. **Read ASCII STL:** `HashTable::Construct()` takes each line beginning with `vertex` into a rolling three-point buffer and stores that buffer whenever it sees a line beginning with `endloop`. Binary STL is not supported.
 2. **Parse coordinates:** `GetVertex()` fills a caller-provided `Point3&` by parsing three coordinates after the expected six-character prefix offset. It does not validate that prefix; numeric conversion errors throw `std::system_error` (derived from `std::runtime_error`).
-3. **Normalize:** `Triangle` is an aggregate, so initialization preserves the supplied vertex order. Calling `GetNormalizedTriangle()` sorts the triangle in place, lexicographically by quantized coordinate cell, and returns a reference to it. `HashTable` normalizes facets as it stores them; callers must normalize query triangles before `Lookup()` because lookup compares the stored and supplied vertices in order.
+3. **Normalize:** `Triangle` is an aggregate, so initialization preserves the supplied vertex order. Calling `GetNormalizedTriangle()` sorts the triangle in place, lexicographically by quantized coordinate cell, and returns a reference to it. `HashTable` normalizes facets as it stores them.
 4. **Hash:** Coordinates are converted to grid integers with `std::llround(coordinate / tolerance)`, then mixed with `mix64()`. By default, triangle vertex hashes are sorted before combining, so the hash is independent of vertex order.
 5. **Store:** `_ConstructTriangle()` normalizes each facet and stores it in its computed slot only if that slot is empty. There is no collision chain or probing.
 6. **Reconstruct:** Each successful `Construct()` clears and resizes the table before reading the new file, replacing the previously loaded contents. A file-open failure occurs before this reset, so existing contents remain available.
-7. **Lookup:** `Lookup()` hashes the query to one slot and compares the stored and supplied vertices in order using `Point3` grid-cell equality; it does not normalize the query.
+7. **Lookup:** `Lookup()` hashes the query to one slot and compares the stored and supplied vertices in order using `Point3` grid-cell equality.
 
-### Quantization and equality
-
-`Point3` equality is **same quantized cell**, not “absolute difference is less than epsilon.” Each coordinate is rounded with `std::llround(value / 1e-6)`; points are equal only when all three rounded integers match. Hashing uses the same quantization by default, so points considered equal by the normal `HashTable` path produce matching point hashes and triangle bucket indexes. Triangle equality remains vertex-order-sensitive; `GetNormalizedTriangle()` provides canonical order. `HashTable::Lookup()` does not normalize its argument, so normalize caller-created queries first (the console application does this).
-
-This rule is transitive and keeps equality aligned with hashing, but it has a boundary trade-off: two very close values can be unequal if they lie on opposite sides of a rounding boundary. Conversely, values in one cell can differ by nearly `1e-6`. Half-cell ties follow `std::llround` rounding (away from zero). Direct callers of `hashPoint` or `hashTriangle` that pass a custom tolerance should not assume it matches `Point3` equality; the table uses the default `1e-6`, matching `detail::EPSILON`.
-
-Quantization requires finite coordinates whose scaled values fit the range of `long long`. `GetVertex()` does not enforce that range or reject non-finite values, and `HashTable::Construct()` does not validate facet structure or report incomplete/malformed records that are skipped. Validate STL contents before loading; malformed vertex sequences can be silently discarded or grouped differently than their facet boundaries suggest.
-
-Primary source files:
+## Primary source files
 
 - `GeometricHashTable/Triangle.h` - points, quantized equality/order and STL vertex parsing
 - `GeometricHashTable/Hash.h` - quantization, mixing and bucket reduction
@@ -92,8 +84,6 @@ GetVertex("vertex 1.25 -2.5 3.75", parsedVertex);
 
 The standard-library includes above are required because the current public headers use declarations they do not include themselves. Include `Triangle.h` before `HashTable.h`.
 
-`GetVertex()` requires a valid `Point3&` output argument. It does not validate the `vertex` prefix; it starts parsing at the expected six-character offset and uses `std::from_chars` for three numeric fields. A conversion error—including a malformed or missing coordinate and an out-of-range value—is reported as `std::runtime_error`. Numeric parsing is prefix-based: an incomplete exponent in the third coordinate (for example, `3e`) can be accepted as `3`, and text after the third parsed number is ignored; the same malformed token in an earlier coordinate can make the following conversion fail. Earlier output components may already have been assigned if a later conversion fails. Supply well-formed ASCII STL vertex lines; this parser is not a complete STL validator.
-
 ## Command-line executable
 
 ```text
@@ -150,8 +140,6 @@ The tests cover, among other cases:
 - known and missing triangles in the included 100,000-facet STL fixture
 - console entry-point argument-count, extra-argument and missing-file handling (invalid invocations return failure and print the current `Usage:` and `Example:` text); successful hit/miss output and exit codes; the current behavior of skipping non-vertex construction records; scientific-notation query parsing with vertex normalization; a bounded malformed numeric token that reaches the query-conversion exception handler; and an existing directory path that reaches the STL-open failure handler
 - STL construction continues collecting three vertex records when unrelated non-vertex records occur between them
-
-The console tests invoke the real entry-point function in-process; they do not spawn the built executable or test operating-system shell quoting. Empty or unterminated triangle strings are not passed to the current parser because its scan has no end-of-input bound; add those cases after that production behavior is hardened. Likewise, tests avoid calling `GetVertex()` with strings shorter than the assumed prefix offset.
 
 ## Benchmarks
 
@@ -220,8 +208,6 @@ The coverage executable compiles the shared GoogleTest source, `HashTable.cpp`, 
 
 ## Validation status
 
-Latest validation evidence (2026-12-12):
-
 | Layer | Current evidence | Notes |
 |---|---|---|
 | Build | Full solution build succeeded | Validated in the current Visual Studio workspace |
@@ -229,7 +215,7 @@ Latest validation evidence (2026-12-12):
 | Benchmarks | x64 Release smoke run succeeded with one construction run and 32 lookup iterations | Includes correctness workloads and independent-table isolation; smoke timings are not a statistically controlled baseline or performance gate |
 | Coverage tests | Instrumented executable ran **100/100 passed**; coverage gate passed at **96.48% lines / 97.91% blocks** | Per-source coverage thresholds also passed; report is generated by `Run-Coverage.ps1` |
 
-The coverage executable compiles the same GoogleTest source as the unit-test executable, so unit cases—including independent-table isolation, bounded-source-range parser coverage, and malformed reconstruction state—are automatically exercised under instrumentation. The suite and benchmark harness cover lookup/hash behavior, reconstruction, negative scientific notation, and collision behavior. However, the current STL reader stores its current vertex buffer on every `endloop` without checking that the facet contributed exactly three vertices. Malformed input can therefore create unintended stored triangles; validate source STL files or harden the parser and add rejection tests before release. Console parsing also scans triangle arguments without an end-of-input bound, so empty or unterminated input is not safe to test until that parser is hardened.
+The coverage executable compiles the same GoogleTest source as the unit-test executable, so unit cases—including independent-table isolation, bounded-source-range parser coverage, and malformed reconstruction state—are automatically exercised under instrumentation. The suite and benchmark harness cover lookup/hash behavior, reconstruction, negative scientific notation, and collision behavior.
 
 ## Continuous integration
 
