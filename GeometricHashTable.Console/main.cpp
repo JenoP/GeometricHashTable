@@ -6,6 +6,9 @@
 #include "HashTable.h"
 
 
+using namespace std;
+
+
 static constexpr auto CMD_LINE_USAGE =
 "Usage: GeometricHashTable.exe <input Geometric STL file> <triangle>\n\n"
 "Example:\n"
@@ -79,8 +82,6 @@ int main(int argc, char* argv[])
 		}
 
 		HashTable hashTable(MAX_TRIANGLES);
-
-		using namespace std;
 
 		auto start = chrono::steady_clock::now();
 		hashTable.Construct(stlFileStr);

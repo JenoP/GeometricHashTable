@@ -8,6 +8,9 @@
 #include "HashTable.h"
 
 
+using namespace detail;
+
+
 HashTable::HashTable(const uint32_t maxEntries)
 	: m_maxEntries(maxEntries) { }
 
@@ -48,8 +51,6 @@ void HashTable::_ConstructTriangle(std::ifstream& stlFileStream)
 	std::string stlLine;
 	Triangle triangle;
 	auto index = 0;
-
-	using namespace detail;
 
 	while (std::getline(stlFileStream >> std::ws, stlLine))
 	{
