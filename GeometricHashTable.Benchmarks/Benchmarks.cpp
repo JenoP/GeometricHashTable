@@ -641,7 +641,7 @@ int RunLookupBenchmarks(const BenchmarkOptions& options)
 		9.0, 9.0, 9.1,
 		9.0, 9.1, 9.0);
 
-	table.Lookup(known);
+	auto triangleExists = table.Lookup(known);
 
 	std::cout << "\nLookup (" << options.lookupIterations << " iterations)\n";
 	RunLookupBenchmark("lookup-known", table, known, options.lookupIterations, true);

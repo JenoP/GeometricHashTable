@@ -43,7 +43,7 @@ void HashTable::_ConstructTriangle(std::ifstream& stlFileStream)
 {
 	std::string stlLine;
 	Triangle triangle;
-	auto index = 0;
+	unsigned index = 0;
 
 	while (std::getline(stlFileStream >> std::ws, stlLine))
 	{

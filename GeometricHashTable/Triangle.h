@@ -8,7 +8,7 @@ namespace
 {
 	static constexpr double EPSILON = 1e-6; // This value aligns with Hashing algorithm.
 
-	static constexpr auto TRIANGLE_VERTEX_COUNT = 3;
+	static constexpr unsigned TRIANGLE_VERTEX_COUNT = 3;
 	static constexpr auto VERTEX_STR = "vertex";
 	static constexpr auto VERTEX_LEN = 6; // Length of string "vertex".
 	static constexpr auto END_LOOP_STR = "endloop";
