@@ -103,7 +103,7 @@ Triangle BuildTriangle(double x1, double y1, double z1,
 					   double x2, double y2, double z2,
 					   double x3, double y3, double z3) {
 	Triangle triangle{ Point3{ x1, y1, z1 }, Point3{ x2, y2, z2 }, Point3{ x3, y3, z3 } };
-	return triangle.GetNormalizedTriangle();
+	return triangle.Normalized();
 }
 
 std::filesystem::path WavySurfacePath() {
@@ -304,7 +304,7 @@ TEST(Point3Tests, OrderingTreatsCoordinatesInSameQuantizedCellAsTies) {
 
 TEST(TriangleTests, ExplicitNormalizationSortsVerticesAndDefaultIsOrigin) {
 	Triangle normalized{ Point3{ 3.0, 3.0, 3.0 }, Point3{ 1.0, 1.0, 1.0 }, Point3{ 2.0, 2.0, 2.0 } };
-	normalized.GetNormalizedTriangle();
+	normalized.Normalized();
 	const Point3 first{ 1.0, 1.0, 1.0 };
 	const Point3 second{ 2.0, 2.0, 2.0 };
 	const Point3 third{ 3.0, 3.0, 3.0 };
@@ -439,7 +439,7 @@ TEST(HashTableTests, LookupRequiresCanonicalVertexOrder) {
 	const Triangle unnormalized{ Point3{ 1, 0, 0 }, Point3{ 0, 1, 0 }, Point3{ 0, 0, 0 } };
 	EXPECT_FALSE(table.Lookup(unnormalized));
 	Triangle normalized = unnormalized;
-	EXPECT_TRUE(table.Lookup(normalized.GetNormalizedTriangle()));
+	EXPECT_TRUE(table.Lookup(normalized.Normalized()));
 }
 
 TEST(HashTableTests, LookupHonorsToleranceAndQuantization) {
@@ -824,7 +824,7 @@ TEST(Point3Tests, OrderingUsesXThenYThenZ) {
 
 TEST(TriangleTests, AllSixPermutationsNormalizeToSameTriangle) {
 	Triangle triangle{ Point3{ 1, 2, 3 }, Point3{ 4, 5, 6 }, Point3{ 7, 8, 9 } };
-	triangle.GetNormalizedTriangle();
+	triangle.Normalized();
 	const std::array<Triangle, 6> permutations = {{
 		{ Point3{ 1, 2, 3 }, Point3{ 4, 5, 6 }, Point3{ 7, 8, 9 } },
 		{ Point3{ 1, 2, 3 }, Point3{ 7, 8, 9 }, Point3{ 4, 5, 6 } },
@@ -834,7 +834,7 @@ TEST(TriangleTests, AllSixPermutationsNormalizeToSameTriangle) {
 		{ Point3{ 7, 8, 9 }, Point3{ 4, 5, 6 }, Point3{ 1, 2, 3 } }
 	}};
 	for (Triangle permutation : permutations) {
-		permutation.GetNormalizedTriangle();
+		permutation.Normalized();
 		EXPECT_EQ(triangle, permutation);
 	}
 }
@@ -847,7 +847,7 @@ TEST(TriangleTests, DefaultTriangleDiffersFromNonOriginTriangle) {
 
 TEST(TriangleTests, NormalizationPreservesDuplicateVertices) {
 	Triangle triangle{ Point3{ 2, 0, 0 }, Point3{ 1, 0, 0 }, Point3{ 1, 0, 0 } };
-	triangle.GetNormalizedTriangle();
+	triangle.Normalized();
 	const Point3 repeated{ 1, 0, 0 };
 	const Point3 distinct{ 2, 0, 0 };
 	EXPECT_EQ(triangle[0], repeated);
@@ -1283,7 +1283,7 @@ TEST(TriangleTests, GetNormalizedTriangleProducesDeterministicLexicographicVerti
 	triangle[1] = Point3{ -1.0, 4.0, 5.0 };
 	triangle[2] = Point3{ -1.0, 2.0, 9.0 };
 
-	Triangle& normalized = triangle.GetNormalizedTriangle();
+	Triangle& normalized = triangle.Normalized();
 
 	EXPECT_EQ(&normalized, &triangle);
 	EXPECT_EQ(normalized[0], (Point3{ -1.0, 2.0, 9.0 }));

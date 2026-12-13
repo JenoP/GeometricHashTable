@@ -76,7 +76,7 @@ struct Point3
 
 struct Triangle : public std::array<Point3, 3>
 {
-	Triangle& GetNormalizedTriangle()
+	Triangle& Normalized()
 	{
 		std::sort(begin(), end());
 

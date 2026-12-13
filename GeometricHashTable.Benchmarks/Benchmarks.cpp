@@ -149,7 +149,7 @@ Triangle BuildTriangle(double x1, double y1, double z1,
 		Point3{ x1, y1, z1 },
 		Point3{ x2, y2, z2 },
 		Point3{ x3, y3, z3 } };
-	return triangle.GetNormalizedTriangle();
+	return triangle.Normalized();
 }
 
 std::vector<Triangle> LoadLookupTriangles(const std::filesystem::path& stlPath,
@@ -447,7 +447,7 @@ std::vector<Triangle> LoadLookupTriangles(const std::filesystem::path& stlPath,
 		if (++vertexCount == vertices.size())
 		{
 			Triangle triangle{ vertices[0], vertices[1], vertices[2] };
-			triangles.push_back(triangle.GetNormalizedTriangle());
+			triangles.push_back(triangle.Normalized());
 			vertexCount = 0;
 		}
 	}
@@ -1118,7 +1118,7 @@ void RunToleranceAndNormalizationBenchmarks(std::size_t iterations)
 			Point3{ -1.0, static_cast<double>(index % 11), 8.0 },
 			Point3{ 2.0, -3.0, static_cast<double>(index % 19) }
 		};
-		triangle.GetNormalizedTriangle();
+		triangle.Normalized();
 		normalizationChecksum += mix64(static_cast<std::uint64_t>(triangle[0].x)
 			^ static_cast<std::uint64_t>(triangle[2].z));
 	}

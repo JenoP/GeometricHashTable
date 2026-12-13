@@ -63,7 +63,7 @@ void HashTable::_ConstructTriangle(std::ifstream& stlFileStream)
 			auto& slot = m_Triangles[Hash(triangle, m_maxEntries)];
 			if (!slot)
 			{
-				slot = triangle.GetNormalizedTriangle();
+				slot = triangle.Normalized();
 			}
 		}
 	}
