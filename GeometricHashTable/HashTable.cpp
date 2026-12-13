@@ -8,9 +8,6 @@
 #include "HashTable.h"
 
 
-using namespace detail;
-
-
 HashTable::HashTable(const uint32_t maxEntries)
 	: m_maxEntries(maxEntries) { }
 
@@ -33,11 +30,7 @@ void HashTable::_Initialize(const std::string& stlFileStr, std::ifstream& stlFil
 		throw std::invalid_argument("Unable to open given STL file.");
 	}
 	 
-	if (m_Triangles.size())
-	{
-		m_Triangles.clear();
-	}
-
+	m_Triangles.clear();
 	m_Triangles.resize(m_maxEntries);
 }
 

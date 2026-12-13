@@ -4,7 +4,7 @@
 #include <array>
 
 
-namespace detail
+namespace
 {
 	static constexpr double EPSILON = 1e-6; // This value aligns with Hashing algorithm.
 
@@ -44,8 +44,6 @@ struct Point3
 
 	bool operator==(const Point3& other) const
 	{
-		using namespace detail;
-
 		return IsAlmostEqual(x, other.x) &&
 			IsAlmostEqual(y, other.y) &&
 			IsAlmostEqual(z, other.z);
@@ -53,8 +51,6 @@ struct Point3
 
 	bool operator<(const Point3& other) const
 	{
-		using namespace detail;
-
 		if (!IsAlmostEqual(x, other.x))
 		{
 			return x < other.x;
@@ -74,7 +70,7 @@ struct Point3
 	}
 };
 
-struct Triangle : public std::array<Point3, 3>
+struct Triangle : public std::array<Point3, TRIANGLE_VERTEX_COUNT>
 {
 	Triangle& Normalized()
 	{
@@ -86,8 +82,6 @@ struct Triangle : public std::array<Point3, 3>
 
 inline void GetVertex(const std::string& vertexStr, Point3& vertex)
 {
-	using namespace detail;
-
 	ParseResult res;
 	res.ptr = vertexStr.data() + VERTEX_LEN;
 

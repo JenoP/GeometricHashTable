@@ -15,6 +15,8 @@ public:
 	explicit HashTable(const uint32_t maxEntries);
 
 	void Construct(const std::string& stlFileStr);
+
+	[[nodiscard]]
 	bool Lookup(const Triangle& triangle) const;
 
 private:

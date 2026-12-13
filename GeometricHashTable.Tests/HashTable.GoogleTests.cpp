@@ -273,8 +273,8 @@ TEST(ConsoleTests, ExistingDirectoryReportsConstructionExceptionAndReturnsFailur
 TEST(Point3Tests, DefaultAndQuantizedCellEquality) {
 	const Point3 origin;
 	const Point3 zero{ 0.0, 0.0, 0.0 };
-	const Point3 nearby{ detail::EPSILON * 0.4, 0.0, 0.0 };
-	const Point3 adjacentCell{ detail::EPSILON * 0.6, 0.0, 0.0 };
+	const Point3 nearby{ EPSILON * 0.4, 0.0, 0.0 };
+	const Point3 adjacentCell{ EPSILON * 0.6, 0.0, 0.0 };
 	EXPECT_EQ(origin, zero);
 	EXPECT_TRUE(origin == nearby);
 	EXPECT_FALSE(origin == adjacentCell);
@@ -292,13 +292,13 @@ TEST(Point3Tests, LexicographicOrdering) {
 }
 
 TEST(Point3Tests, OrderingTreatsCoordinatesInSameQuantizedCellAsTies) {
-	const Point3 higherXLowerY{ 1.0 + detail::EPSILON * 0.25, 1.0, 3.0 };
+	const Point3 higherXLowerY{ 1.0 + EPSILON * 0.25, 1.0, 3.0 };
 	const Point3 lowerXHigherY{ 1.0, 2.0, 3.0 };
 	EXPECT_LT(higherXLowerY, lowerXHigherY);
 	EXPECT_FALSE(lowerXHigherY < higherXLowerY);
 
 	const Point3 lowerX{ 0.0, 2.0, 3.0 };
-	const Point3 nextCellHigherX{ detail::EPSILON, 1.0, 3.0 };
+	const Point3 nextCellHigherX{ EPSILON, 1.0, 3.0 };
 	EXPECT_LT(lowerX, nextCellHigherX);
 }
 
@@ -456,8 +456,8 @@ TEST(HashTableTests, LookupHonorsToleranceAndQuantization) {
 	table.Construct(file.path().string());
 
 	Triangle stored = BuildTriangle(0, 0, 0, 0, 1, 0, 1, 0, 0);
-	Triangle near = BuildTriangle(0, 0, 0, 0, 1, 0, 1.0 + detail::EPSILON / 10.0, 0, 0);
-	Triangle outside = BuildTriangle(0, 0, 0, 0, 1, 0, 1.0 + detail::EPSILON * 2.0, 0, 0);
+	Triangle near = BuildTriangle(0, 0, 0, 0, 1, 0, 1.0 + EPSILON / 10.0, 0, 0);
+	Triangle outside = BuildTriangle(0, 0, 0, 0, 1, 0, 1.0 + EPSILON * 2.0, 0, 0);
 
 	EXPECT_TRUE(table.Lookup(stored));
 	EXPECT_TRUE(table.Lookup(near));
@@ -726,7 +726,7 @@ TEST(HashTableTests, NegativeCoordinateLookupRejectsOutsideTolerance) {
 	const Triangle outside = BuildTriangle(
 		-3.5, -2.25, 1.125,
 		-2.5, -2.25, 1.125,
-		-3.5, -1.25, 1.125 + detail::EPSILON * 2.0);
+		-3.5, -1.25, 1.125 + EPSILON * 2.0);
 	EXPECT_FALSE(table.Lookup(outside));
 }
 
@@ -743,7 +743,7 @@ TEST(HashTableTests, NegativeCoordinatesWithinToleranceRemainLookupable) {
 	table.Construct(file.path().string());
 
 	const Triangle nearby = BuildTriangle(
-		-3.5, -2.25, 1.125 - detail::EPSILON / 10.0,
+		-3.5, -2.25, 1.125 - EPSILON / 10.0,
 		-2.5, -2.25, 1.125,
 		-3.5, -1.25, 1.125);
 	EXPECT_TRUE(table.Lookup(nearby));
@@ -778,8 +778,8 @@ TEST(Point3Tests, EqualityRejectsEachCoordinateMismatch) {
 
 TEST(Point3Tests, EqualityIsSymmetricWithinAndAcrossQuantizedCells) {
 	const Point3 point{ 1.0, 2.0, 3.0 };
-	const Point3 sameCell{ 1.0, 2.0, 3.0 + detail::EPSILON * 0.25 };
-	const Point3 adjacentCell{ 1.0, 2.0, 3.0 + detail::EPSILON * 0.75 };
+	const Point3 sameCell{ 1.0, 2.0, 3.0 + EPSILON * 0.25 };
+	const Point3 adjacentCell{ 1.0, 2.0, 3.0 + EPSILON * 0.75 };
 	EXPECT_TRUE(point == sameCell);
 	EXPECT_TRUE(sameCell == point);
 	EXPECT_FALSE(point == adjacentCell);
@@ -789,20 +789,20 @@ TEST(Point3Tests, EqualityIsSymmetricWithinAndAcrossQuantizedCells) {
 TEST(Point3Tests, QuantizedCellBoundariesAreConsistentAcrossAxesAndSigns) {
 	const Point3 origin;
 	const std::array<Point3, 6> sameCellPoints = {{
-		{ detail::EPSILON * 0.49, 0.0, 0.0 },
-		{ -detail::EPSILON * 0.49, 0.0, 0.0 },
-		{ 0.0, detail::EPSILON * 0.49, 0.0 },
-		{ 0.0, -detail::EPSILON * 0.49, 0.0 },
-		{ 0.0, 0.0, detail::EPSILON * 0.49 },
-		{ 0.0, 0.0, -detail::EPSILON * 0.49 }
+		{ EPSILON * 0.49, 0.0, 0.0 },
+		{ -EPSILON * 0.49, 0.0, 0.0 },
+		{ 0.0, EPSILON * 0.49, 0.0 },
+		{ 0.0, -EPSILON * 0.49, 0.0 },
+		{ 0.0, 0.0, EPSILON * 0.49 },
+		{ 0.0, 0.0, -EPSILON * 0.49 }
 	}};
 	const std::array<Point3, 6> adjacentCellPoints = {{
-		{ detail::EPSILON * 0.51, 0.0, 0.0 },
-		{ -detail::EPSILON * 0.51, 0.0, 0.0 },
-		{ 0.0, detail::EPSILON * 0.51, 0.0 },
-		{ 0.0, -detail::EPSILON * 0.51, 0.0 },
-		{ 0.0, 0.0, detail::EPSILON * 0.51 },
-		{ 0.0, 0.0, -detail::EPSILON * 0.51 }
+		{ EPSILON * 0.51, 0.0, 0.0 },
+		{ -EPSILON * 0.51, 0.0, 0.0 },
+		{ 0.0, EPSILON * 0.51, 0.0 },
+		{ 0.0, -EPSILON * 0.51, 0.0 },
+		{ 0.0, 0.0, EPSILON * 0.51 },
+		{ 0.0, 0.0, -EPSILON * 0.51 }
 	}};
 	for (const Point3& point : sameCellPoints)
 		EXPECT_EQ(origin, point);
@@ -1075,8 +1075,8 @@ TEST(VertexParsingTests, VertexPrefixWithoutCoordinatesFailsConversion) {
 
 TEST(HashTests, NearbyCoordinatesInSameQuantizationCellHashIdentically) {
 	const Point3 original{ 1.0, -2.0, 3.0 };
-	const Point3 nearby{ 1.0 + detail::EPSILON / 10.0, -2.0, 3.0 };
-	EXPECT_EQ(hashPoint(original, detail::EPSILON), hashPoint(nearby, detail::EPSILON));
+	const Point3 nearby{ 1.0 + EPSILON / 10.0, -2.0, 3.0 };
+	EXPECT_EQ(hashPoint(original, EPSILON), hashPoint(nearby, EPSILON));
 }
 
 TEST(HashTests, PointAndTriangleEqualityAgreeWithDefaultHashQuantization) {
@@ -1084,7 +1084,7 @@ TEST(HashTests, PointAndTriangleEqualityAgreeWithDefaultHashQuantization) {
 	const Point3 sameCell{ 1.0000004, -2.0000004, 3.0000004 };
 	const Point3 adjacentCell{ 1.0000006, -2.0000006, 3.0000006 };
 	EXPECT_EQ(first, sameCell);
-	EXPECT_EQ(hashPoint(first, detail::EPSILON), hashPoint(sameCell, detail::EPSILON));
+	EXPECT_EQ(hashPoint(first, EPSILON), hashPoint(sameCell, EPSILON));
 	EXPECT_NE(first, adjacentCell);
 
 	const Triangle firstTriangle{ first, Point3{ 4.0, 0.0, 0.0 }, Point3{ 0.0, 5.0, 0.0 } };
@@ -1229,9 +1229,9 @@ TEST(HashTableTests, WithinQuantizedCellLookupWorksForEachVertexCoordinate) {
 	HashTable table(1'000'000);
 	table.Construct(file.path().string());
 
-	const Triangle firstVertex = BuildTriangle(0, 0, detail::EPSILON / 10.0, 0, 1, 0, 1, 0, 0);
-	const Triangle secondVertex = BuildTriangle(0, 0, 0, 0, 1.0 + detail::EPSILON / 10.0, 0, 1, 0, 0);
-	const Triangle thirdVertex = BuildTriangle(0, 0, 0, 0, 1, 0, 1.0 + detail::EPSILON / 10.0, 0, 0);
+	const Triangle firstVertex = BuildTriangle(0, 0, EPSILON / 10.0, 0, 1, 0, 1, 0, 0);
+	const Triangle secondVertex = BuildTriangle(0, 0, 0, 0, 1.0 + EPSILON / 10.0, 0, 1, 0, 0);
+	const Triangle thirdVertex = BuildTriangle(0, 0, 0, 0, 1, 0, 1.0 + EPSILON / 10.0, 0, 0);
 	EXPECT_TRUE(table.Lookup(firstVertex));
 	EXPECT_TRUE(table.Lookup(secondVertex));
 	EXPECT_TRUE(table.Lookup(thirdVertex));
@@ -1435,11 +1435,11 @@ TEST(HashTableTests, NearAndOutsideToleranceRemainDistinctAcrossAllAxes) {
 	table.Construct(file.path().string());
 
 	const Triangle inside = BuildTriangle(
-		10.0 - detail::EPSILON / 10.0, 20.0, 30.0,
+		10.0 - EPSILON / 10.0, 20.0, 30.0,
 		11.0, 20.0, 30.0,
 		10.0, 21.0, 30.0);
 	const Triangle outside = BuildTriangle(
-		10.0 - detail::EPSILON * 2.0, 20.0, 30.0,
+		10.0 - EPSILON * 2.0, 20.0, 30.0,
 		11.0, 20.0, 30.0,
 		10.0, 21.0, 30.0);
 	EXPECT_TRUE(table.Lookup(inside));

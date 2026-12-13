@@ -38,7 +38,7 @@ static inline Triangle GetTriangle(const std::string& triangleStr)
 {
 	Triangle triangle;
 
-	detail::ParseResult res;
+	ParseResult res;
 	res.ptr = triangleStr.data();
 
 	const auto end = triangleStr.data() + triangleStr.size();
