@@ -10,6 +10,8 @@ using namespace std;
 using namespace Geometry;
 
 using Clock = std::chrono::steady_clock;
+using MilliSec = std::chrono::milliseconds;
+using NanoSec = std::chrono::nanoseconds;
 
 
 static constexpr auto CMD_LINE_USAGE =
@@ -63,7 +65,7 @@ static inline Triangle GetTriangle(const std::string& triangleStr)
 }
 
 template<typename Duration, typename Start, typename Stop>
-static inline auto GetElapsedTime(const Start& start, const Stop& end)
+static inline auto ElapsedTime(const Start& start, const Stop& end)
 {
 	return std::chrono::duration_cast<Duration>(end - start).count();
 }
@@ -90,19 +92,17 @@ int main(int argc, char* argv[])
 
 		auto start = Clock::now();
 		hashTable.Construct(stlFileStr);
-		auto constructionTime = GetElapsedTime<chrono::milliseconds>(start,
-			Clock::now());
+		auto constructionMs = ElapsedTime<MilliSec>(start, Clock::now());
 
 		const auto triangle = GetTriangle(triangleStr);
 
 		start = Clock::now();
 		auto triangleExists = hashTable.Lookup(triangle);
-		auto lookupTime = GetElapsedTime<chrono::nanoseconds>(start,
-			Clock::now());
+		auto lookupNs = ElapsedTime<NanoSec>(start, Clock::now());
 
-		std::cout << "Hash table construction: " << constructionTime << " MILLIsec" << '\n';
+		std::cout << "Hash table construction: " << constructionMs << " MILLIsec" << '\n';
 		std::cout << "Given triangle " << (triangleExists ? "" : "NOT ") << "exists." << '\n';
-		std::cout << "Triangle lookup: " << lookupTime << " NANOsec" << '\n';
+		std::cout << "Triangle lookup: " << lookupNs << " NANOsec" << '\n';
 
 		return EXIT_SUCCESS;
 	}
