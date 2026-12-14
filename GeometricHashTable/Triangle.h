@@ -4,7 +4,7 @@
 #include <array>
 
 
-namespace
+namespace Geometry
 {
 	static constexpr double EPSILON = 1e-6; // This value aligns with Hashing algorithm.
 	static constexpr unsigned TRIANGLE_VERTEX_COUNT = 3;
@@ -67,27 +67,27 @@ namespace
 			return false;
 		}
 	};
-}
 
-struct Triangle : public std::array<Point3, TRIANGLE_VERTEX_COUNT>
-{
-	Triangle& Normalized()
+	struct Triangle : public std::array<Point3, TRIANGLE_VERTEX_COUNT>
 	{
-		std::sort(begin(), end());
+		Triangle& Normalized()
+		{
+			std::sort(begin(), end());
 
-		return *this;
-	}
-};
+			return *this;
+		}
+	};
 
-inline void GetVertex(const std::string& vertexStr, Point3& vertex)
-{
-	ParseResult res;
-	res.ptr = vertexStr.data() + VERTEX_LEN;
-
-	const auto end = vertexStr.data() + vertexStr.size();
-
-	for (auto* point : { &vertex.x, &vertex.y, &vertex.z })
+	inline void GetVertex(const std::string& vertexStr, Point3& vertex)
 	{
-		res = std::from_chars(res.ptr + WHITESPACE_LEN, end, *point);
+		ParseResult res;
+		res.ptr = vertexStr.data() + VERTEX_LEN;
+
+		const auto end = vertexStr.data() + vertexStr.size();
+
+		for (auto* point : { &vertex.x, &vertex.y, &vertex.z })
+		{
+			res = std::from_chars(res.ptr + WHITESPACE_LEN, end, *point);
+		}
 	}
 }

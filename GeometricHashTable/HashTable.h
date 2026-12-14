@@ -17,7 +17,7 @@ public:
 	void Construct(const std::string& stlFileStr);
 
 	[[nodiscard]]
-	bool Lookup(const Triangle& triangle) const;
+	bool Lookup(const Geometry::Triangle& triangle) const;
 
 private:
 	void _Initialize(const std::string& stlFileStr, std::ifstream& stlFileStream);
@@ -27,7 +27,7 @@ private:
 private:
 	const uint32_t m_maxEntries = 0;
 
-	std::vector<std::optional<Triangle>> m_Triangles;
+	std::vector<std::optional<Geometry::Triangle>> m_Triangles;
 
 public:
 	HashTable(const HashTable&) = delete;

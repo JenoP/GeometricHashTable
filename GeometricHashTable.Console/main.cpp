@@ -7,6 +7,7 @@
 
 
 using namespace std;
+using namespace Geometry;
 
 
 static constexpr auto CMD_LINE_USAGE =

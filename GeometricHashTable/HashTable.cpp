@@ -8,6 +8,9 @@
 #include "HashTable.h"
 
 
+using namespace Geometry;
+
+
 HashTable::HashTable(const uint32_t maxEntries)
 	: m_maxEntries(maxEntries) { }
 

@@ -16,7 +16,7 @@ static inline int64_t quantize(double c, double tol) {
 }
 
 // ---- Hash one vertex ----
-static inline uint64_t hashPoint(const Point3& p, double tol) {
+static inline uint64_t hashPoint(const Geometry::Point3& p, double tol) {
     uint64_t h = mix64(static_cast<uint64_t>(quantize(p.x, tol)));
     h = mix64(h ^ static_cast<uint64_t>(quantize(p.y, tol)));
     h = mix64(h ^ static_cast<uint64_t>(quantize(p.z, tol)));
@@ -26,7 +26,7 @@ static inline uint64_t hashPoint(const Point3& p, double tol) {
 // ---- Hash a triangle into [0, tableSize) ----
 // orderIndependent = true  -> (A,B,C), (B,C,A), (C,B,A)... all give the same index
 // orderIndependent = false -> winding/order matters
-inline uint32_t hashTriangle(const Point3& a, const Point3& b, const Point3& c,
+inline uint32_t hashTriangle(const Geometry::Point3& a, const Geometry::Point3& b, const Geometry::Point3& c,
     uint32_t tableSize = 1'000'000,
     double tol = 1e-6,
     bool orderIndependent = true) {
