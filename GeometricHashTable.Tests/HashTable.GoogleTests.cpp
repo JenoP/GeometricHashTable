@@ -19,6 +19,10 @@
 #include "../GeometricHashTable/Hash.h"
 #include "../GeometricHashTable/HashTable.h"
 
+
+using namespace Geometry;
+
+
 int GeometricHashTableConsoleMain(int argc, char* argv[]);
 
 namespace {

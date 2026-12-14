@@ -28,6 +28,10 @@
 using Clock = std::chrono::steady_clock;
 using Duration = std::chrono::duration<double, std::nano>;
 
+
+using namespace Geometry;
+
+
 namespace {
 
 constexpr std::uint32_t TABLE_SIZE = 1'000'000;
