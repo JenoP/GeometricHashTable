@@ -35,40 +35,39 @@ namespace
 			}
 		}
 	};
+
+	struct Point3
+	{
+		double x = 0.0, y = 0.0, z = 0.0;
+
+		bool operator==(const Point3& other) const
+		{
+			return IsAlmostEqual(x, other.x) &&
+				IsAlmostEqual(y, other.y) &&
+				IsAlmostEqual(z, other.z);
+		}
+
+		bool operator<(const Point3& other) const
+		{
+			if (!IsAlmostEqual(x, other.x))
+			{
+				return x < other.x;
+			}
+
+			if (!IsAlmostEqual(y, other.y))
+			{
+				return y < other.y;
+			}
+
+			if (!IsAlmostEqual(z, other.z))
+			{
+				return z < other.z;
+			}
+
+			return false;
+		}
+	};
 }
-
-
-struct Point3 
-{
-	double x = 0.0, y = 0.0, z = 0.0;
-
-	bool operator==(const Point3& other) const
-	{
-		return IsAlmostEqual(x, other.x) &&
-			IsAlmostEqual(y, other.y) &&
-			IsAlmostEqual(z, other.z);
-	}
-
-	bool operator<(const Point3& other) const
-	{
-		if (!IsAlmostEqual(x, other.x))
-		{
-			return x < other.x;
-		}
-
-		if (!IsAlmostEqual(y, other.y))
-		{
-			return y < other.y;
-		}
-
-		if (!IsAlmostEqual(z, other.z))
-		{
-			return z < other.z;
-		}
-
-		return false;
-	}
-};
 
 struct Triangle : public std::array<Point3, TRIANGLE_VERTEX_COUNT>
 {
