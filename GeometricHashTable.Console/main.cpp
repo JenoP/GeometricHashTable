@@ -74,8 +74,10 @@ int main(int argc, char* argv[])
 		std::cin.tie(nullptr);
 
 		const std::string& stlFileStr = (argc == 3 ? argv[1] : "");
+		const std::string& triangleStr = (argc == 3 ? argv[2] : "");
 
-		if (argc != 3 || !std::filesystem::exists(stlFileStr))
+		if (argc != 3 || !std::filesystem::exists(stlFileStr) ||
+			triangleStr.empty())
 		{
 			std::cout << CMD_LINE_USAGE << '\n';
 			return EXIT_FAILURE;
@@ -88,7 +90,7 @@ int main(int argc, char* argv[])
 		auto constructionTime = GetElapsedTime<chrono::milliseconds>(start,
 			chrono::steady_clock::now());
 
-		const auto triangle = GetTriangle(argv[2]);
+		const auto triangle = GetTriangle(triangleStr);
 
 		start = chrono::steady_clock::now();
 		auto triangleExists = hashTable.Lookup(triangle);
