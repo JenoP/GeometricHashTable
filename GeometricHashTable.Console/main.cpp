@@ -9,6 +9,8 @@
 using namespace std;
 using namespace Geometry;
 
+using Clock = std::chrono::steady_clock;
+
 
 static constexpr auto CMD_LINE_USAGE =
 "Usage: GeometricHashTable.exe <geometric stl file> <triangle>\n\n"
@@ -86,17 +88,17 @@ int main(int argc, char* argv[])
 
 		HashTable hashTable(MAX_TRIANGLES);
 
-		auto start = chrono::steady_clock::now();
+		auto start = Clock::now();
 		hashTable.Construct(stlFileStr);
 		auto constructionTime = GetElapsedTime<chrono::milliseconds>(start,
-			chrono::steady_clock::now());
+			Clock::now());
 
 		const auto triangle = GetTriangle(triangleStr);
 
-		start = chrono::steady_clock::now();
+		start = Clock::now();
 		auto triangleExists = hashTable.Lookup(triangle);
 		auto lookupTime = GetElapsedTime<chrono::nanoseconds>(start,
-			chrono::steady_clock::now());
+			Clock::now());
 
 		std::cout << "Hash table construction: " << constructionTime << " MILLIsec" << '\n';
 		std::cout << "Given triangle " << (triangleExists ? "" : "NOT ") << "exists." << '\n';
