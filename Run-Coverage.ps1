@@ -80,6 +80,7 @@ $expectedSourcePaths = @(
 ) | ForEach-Object { [System.IO.Path]::GetFullPath($_) }
 $coveredSourcePaths = @{}
 $coveredHashTableFunctions = @{}
+$coveredTriangleParser = $false
 $coveredConsoleEntryPoint = $false
 
 $coverageTotals = [ordered]@{
@@ -144,6 +145,11 @@ foreach ($module in @($coverageReport.results.modules.module)) {
 				}
 			}
 		}
+		if ($sourcePath -eq $expectedSourcePaths[2]) {
+			$coveredTriangleParser = @($sourceFunctions | Where-Object {
+				$_.GetAttribute("name") -eq "GetTriangle"
+			}).Count -gt 0
+		}
 		if ($sourcePath -eq $expectedSourcePaths[3]) {
 			$coveredConsoleEntryPoint = @($sourceFunctions | Where-Object {
 				$_.GetAttribute("name") -eq "GeometricHashTableConsoleMain"
@@ -192,6 +198,9 @@ $expectedHashTableFunctions = @("Construct", "_Initialize", "_ConstructTriangle"
 $missingHashTableFunctions = @($expectedHashTableFunctions | Where-Object { -not $coveredHashTableFunctions.ContainsKey($_) })
 if ($missingHashTableFunctions.Count -gt 0) {
 	throw "Coverage report is missing HashTable functions: $($missingHashTableFunctions -join ', '). Use an unoptimized Debug coverage build."
+}
+if (-not $coveredTriangleParser) {
+	throw "Coverage report is missing GetTriangle from GeometricHashTable\Triangle.h. Use an unoptimized Debug coverage build."
 }
 if (-not $coveredConsoleEntryPoint) {
 	throw "Coverage report is missing GeometricHashTableConsoleMain from GeometricHashTable.Console\main.cpp."

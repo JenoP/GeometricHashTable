@@ -14,9 +14,9 @@ Dense, flat, memory efficient, cache friendly, super fast Hash table targeting h
 
 ## How it works
 
-1. **Read ASCII STL:** `HashTable::Construct()` takes each line beginning with `vertex` into a rolling three-point buffer and stores that buffer whenever it sees a line beginning with `endloop`. Binary STL is not supported.
-2. **Parse coordinates:** `GetVertex()` fills a caller-provided `Point3&` by parsing three coordinates after the expected six-character prefix offset. It does not validate that prefix; numeric conversion errors throw `std::system_error` (derived from `std::runtime_error`).
-3. **Normalize:** `Triangle` is an aggregate, so initialization preserves the supplied vertex order. Calling `GetNormalizedTriangle()` sorts the triangle in place, lexicographically by quantized coordinate cell, and returns a reference to it. `HashTable` normalizes facets as it stores them.
+1. **Read ASCII STL:** `HashTable::Construct()` scans for each `outer loop` record and reads the following three vertex records into a triangle. Binary STL is not supported.
+2. **Parse coordinates:** `Geometry::GetTriangle(std::ifstream&, Triangle&)` parses the three vertex records from the current stream position. Numeric conversion errors are surfaced as `std::system_error`.
+3. **Normalize:** `Triangle` is an aggregate, so initialization preserves supplied vertex order. Calling `Triangle::Normalized()` sorts its vertices in place; `HashTable` normalizes facets as it stores them.
 4. **Hash:** Coordinates are converted to grid integers with `std::llround(coordinate / tolerance)`, then mixed with `mix64()`. By default, triangle vertex hashes are sorted before combining, so the hash is independent of vertex order.
 5. **Store:** `_ConstructTriangle()` normalizes each facet and stores it in its computed slot only if that slot is empty. There is no collision chain or probing.
 6. **Reconstruct:** Each successful `Construct()` clears and resizes the table before reading the new file, replacing the previously loaded contents. A file-open failure occurs before this reset, so existing contents remain available.
@@ -73,13 +73,14 @@ Triangle triangle{
 	Point3{ 0.0, 0.0, 0.0 },
 	Point3{ 1.0, 0.0, 0.6661729 },
 	Point3{ 1.0, 1.0, 0.6646931 }};
-triangle.GetNormalizedTriangle();
+triangle.Normalized();
 
 bool exists = table.Lookup(triangle);
 
-Point3 parsedVertex;
-GetVertex("vertex 1.25 -2.5 3.75", parsedVertex);
-// parsedVertex == Point3{ 1.25, -2.5, 3.75 }
+std::ifstream stlFile("triangle.stl");
+// Position stlFile at the first vertex record before parsing.
+Triangle parsedTriangle;
+GetTriangle(stlFile, parsedTriangle);
 ```
 
 The standard-library includes above are required because the current public headers use declarations they do not include themselves. Include `Triangle.h` before `HashTable.h`.
@@ -108,31 +109,31 @@ Run the GoogleTest executable directly:
 .\x64\Release\GeometricHashTable.Tests.exe
 ```
 
-The shared GoogleTest source contains 100 tests across six suites. The unit-test and coverage projects compile the console `main.cpp` with its entry point renamed, allowing the actual command-line orchestration to be exercised in-process while keeping the production console target unchanged. Coverage runs execute the same tests against instrumented library and console source.
+The shared GoogleTest source contains 95 tests across six suites. The unit-test and coverage projects compile the console `main.cpp` with its entry point renamed, allowing the actual command-line orchestration to be exercised in-process while keeping the production console target unchanged. Coverage runs execute the same tests against instrumented library and console source.
 
 | Suite | Tests |
 |---|---:|
 | `ConsoleTests` | 9 |
 | `Point3Tests` | 8 |
 | `TriangleTests` | 5 |
-| `VertexParsingTests` | 14 |
-| `HashTests` | 20 |
+| `TriangleParsingTests` | 8 |
+| `HashTests` | 21 |
 | `HashTableTests` | 44 |
-| **Total** | **100** |
+| **Total** | **95** |
 
 The tests cover, among other cases:
 
 - positive, negative, negative scientific-notation (including `-1.000000e+00`), CRLF, whitespace-formatted, and very small finite coordinates (the tiny values are asserted component-by-component, not only through quantized equality)
 - negative scientific-notation STL construction and lookup, including exact and same-cell hits plus adjacent-cell misses along each coordinate axis
-- `GetVertex()` conversion behavior for malformed, missing, out-of-range, incomplete-exponent, trailing, and non-finite coordinate input; it does not validate the expected `vertex` prefix
-- `GetVertex()` conversion errors for malformed, missing, and out-of-range coordinates, partial output assignment after a later-coordinate failure, accepted numeric prefixes, ignored trailing tokens, and bounded strings constructed from non-null-terminated source ranges
+- `GetTriangle()` parsing of signed/scientific and very small finite coordinates, invalid or incomplete coordinates, partial assignment on a conversion error, and ignored trailing text after a coordinate
+- `GetTriangle()` stream handling for consecutive vertex records and non-vertex records interleaved between them (the latter currently exposes a failing regression test; see release readiness below)
 - point equality and lexicographic ordering by quantization cell
 - explicit, in-place triangle normalization across all vertex permutations, including duplicate vertices
 - matching point/triangle equality and default-hash results, including same-cell and adjacent-cell boundary cases
 - NaN-characterized parsing/comparison behavior and negative-zero quantization
 - every triangle vertex permutation
 - winding-sensitive and winding-independent hash variants
-- custom-tolerance triangle hashing across same-cell coordinate variants, vertex permutations, and bounded table sizes
+- custom-tolerance triangle hashing across same-cell coordinate variants, vertex permutations, and bounded table sizes; deterministic structured point and triangle samples also check bucket spread
 - empty, degenerate (including exactly two repeated vertices), duplicate, and colliding facets; one-bucket collision tests verify the first facet in file order is retained; non-vertex STL records are skipped even between vertex records, and malformed numeric data on a matching vertex line raises a conversion error while preserving facets already parsed. Incomplete groups are not validated as complete facets and may produce unintended stored triangles.
 - the ordered-vertex comparison performed by `Lookup()` and the requirement to normalize query triangles
 - same-cell and adjacent-cell hash-table lookups, including coordinates differing by less than `1e-6` but quantizing differently
@@ -172,9 +173,9 @@ Measured groups include:
 - fresh-table construction at 250k, 1m, and 4m buckets, plus repeated construction on a reused table and repeated empty-file, replacement-file, and missing-file reconstruction; facet throughput is based on the actual count of `outer loop` records in the selected fixture
 - serial, parallel, and bulk slot initialization
 - exact and explicitly normalized reordered queries, negative scientific-notation STL construction with exact/same-cell hits and adjacent-cell misses along x, y, and z, interleaved non-vertex-record hit/miss checks, repeated-vertex exact/same-cell hit and miss checks, same-quantized-cell hits, adjacent-cell misses, missing, mixed, randomized, and controlled direct-map collision hit/miss workloads
-- order-independent, custom-tolerance, and winding-sensitive triangle hashes, plus point, quantization, mixer, and `GetVertex()` microbenchmarks for ordinary, bounded-input, and negative scientific-notation coordinates
-- hash distribution across 4096 buckets
-- quantized-cell point ordering and explicit `GetNormalizedTriangle()` normalization microbenchmarks
+- order-independent, custom-tolerance, and winding-sensitive triangle hashes, plus point, quantization, mixer, and stream-based `GetTriangle()` parser microbenchmarks
+- hash distribution across 4096 buckets, with a deterministic 65,536-sample correctness preflight that fails if either hash collapses into an empty bucket or exceeds 64 entries per bucket
+- quantized-cell point ordering and explicit `Triangle::Normalized()` normalization microbenchmarks
 
 Lookup workloads validate expected results with checksums and fail the executable on a mismatch, including the interleaved-record construction hit/miss checks, the repeated-vertex exact/same-cell cases, and the empty-reconstruction check that a reused table no longer returns its previous triangle. The construction harness also verifies that independently constructed tables retain separate contents when one is reconstructed. The custom-tolerance triangle-hash benchmark verifies same-cell equivalence and vertex-permutation invariance before timing, then checks its result checksum. Ordinary, bounded-input, and negative scientific-notation parser workloads verify exact parsed coordinates before and after timing; the bounded-input workload excludes trailing backing-storage text from the string passed to the parser. The negative-coordinate lookup workload checks exact and same-cell hits plus adjacent-cell misses on each axis. One-bucket collision fixtures verify that the first triangle in file order remains lookupable and the displaced triangle is rejected, in both facet orders. These correctness checks guard coordinate parsing, the equality/hash contract, reconstruction, and the documented direct-map collision behavior. This executable is a benchmark smoke/correctness harness, not a separate unit-test project. Benchmark timings are observations, not asserted performance thresholds; run Release builds on a representative, otherwise-idle machine when comparing results.
 
@@ -204,18 +205,22 @@ The thresholds are configurable:
   -MinimumSourceBlockCoverage 90
 ```
 
-The coverage executable compiles the shared GoogleTest source, `HashTable.cpp`, and the console `main.cpp` entry point (renamed for the test executable), ensuring both the production library and console orchestration are instrumented. The same suite exercises console argument validation, successful hit/miss reporting, query-conversion error handling, negative scientific-notation parsing and STL construction, quantized lookups, repeated-vertex triangles, and reconstruction behavior. The gate reports the selected production sources (`Hash.h`, `Triangle.h`, `HashTable.cpp`, and `GeometricHashTable.Console/main.cpp`); test harness and benchmark code are not the coverage target. Coverage percentages depend on compiler and instrumentation details; the generated XML report and script gate are authoritative. Re-run `Run-Coverage.ps1` after source or test changes rather than relying on previously recorded percentages.
+The coverage executable compiles the shared GoogleTest source, `HashTable.cpp`, and the console `main.cpp` entry point (renamed for the test executable), ensuring both the production library and console orchestration are instrumented. The same suite exercises console argument validation, successful hit/miss reporting, query-conversion error handling, negative scientific-notation parsing and STL construction, quantized lookups, repeated-vertex triangles, and reconstruction behavior. The gate reports the selected production sources (`Hash.h`, `Triangle.h`, `HashTable.cpp`, and `GeometricHashTable.Console/main.cpp`), and now also requires the stream-based `GetTriangle()` parser to appear in the coverage report. Test harness and benchmark code are not the coverage target. Coverage percentages depend on compiler and instrumentation details; the generated XML report and script gate are authoritative. Re-run `Run-Coverage.ps1` after source or test changes rather than relying on previously recorded percentages.
 
 ## Validation status
 
 | Layer | Current evidence | Notes |
 |---|---|---|
-| Build | Full solution build succeeded | Validated in the current Visual Studio workspace |
-| GoogleTest | x64 Release run: **100/100 passed** in the unit-test executable | Entry point is called in-process; does not validate shell quoting or establish safety for malformed/untrusted triangle input |
-| Benchmarks | x64 Release smoke run succeeded with one construction run and 32 lookup iterations | Includes correctness workloads and independent-table isolation; smoke timings are not a statistically controlled baseline or performance gate |
-| Coverage tests | Instrumented executable ran **100/100 passed**; coverage gate passed at **96.48% lines / 97.91% blocks** | Per-source coverage thresholds also passed; report is generated by `Run-Coverage.ps1` |
+| Build | Test, benchmark, and coverage project builds succeeded | Coverage build reports missing GoogleTest PDB warnings only |
+| GoogleTest | x64 Release run: **93/95 passed** | The two failures concern non-vertex records interleaved between the three vertex lines; see release readiness below |
+| Benchmarks | x64 Release smoke run failed | The interleaved-record lookup correctness check failed; timing output before that check is not a complete benchmark validation |
+| Coverage tests | Instrumented executable built, but collection failed | Collector reports failure while the instrumented console success test is running; the same test passes in an ordinary Debug build, so no coverage gate result is available |
 
-The coverage executable compiles the same GoogleTest source as the unit-test executable, so unit cases—including independent-table isolation, bounded-source-range parser coverage, and malformed reconstruction state—are automatically exercised under instrumentation. The suite and benchmark harness cover lookup/hash behavior, reconstruction, negative scientific notation, and collision behavior.
+The coverage executable compiles the same GoogleTest source as the unit-test executable, so parser and reconstruction cases are exercised under instrumentation. The suite and benchmark harness cover lookup/hash behavior, reconstruction, negative scientific notation, and collision behavior.
+
+### Release readiness
+
+**Not ready for release.** `GetTriangle()` consumes exactly one input line per vertex slot; a non-vertex line between vertex records leaves that slot unchanged instead of continuing to the next vertex. Later vertices consequently shift into the wrong slots, breaking `HashTable::Construct()` for interleaved records and causing the two unit-test failures and benchmark smoke failure above. Also, its `std::from_chars` end pointer is captured while the line string is empty and then reused after `getline` fills that string, so the input range is not reliably bounded to the parsed line. The production implementation was intentionally left unchanged per the requested scope. Separately, coverage collection exits with code 3 while running an instrumented console success test, although that filtered test passes in a standard Debug build; coverage thresholds were therefore not evaluated.
 
 ## Continuous integration
 

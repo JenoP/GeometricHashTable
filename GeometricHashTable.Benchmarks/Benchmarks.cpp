@@ -433,26 +433,15 @@ std::vector<Triangle> LoadLookupTriangles(const std::filesystem::path& stlPath,
 
 	std::vector<Triangle> triangles;
 	triangles.reserve(std::min(maximumCount, std::size_t{ 16'384 }));
-	std::array<Point3, 3> vertices;
-	std::size_t vertexCount = 0;
 	std::string line;
 
-	while (triangles.size() < maximumCount && std::getline(input, line))
+	while (triangles.size() < maximumCount && std::getline(input >> std::ws, line))
 	{
-		const std::size_t firstContent = line.find_first_not_of(" \t\r");
-		if (firstContent == std::string::npos)
-			continue;
-
-		const std::string_view vertexLine(line.data() + firstContent, line.size() - firstContent);
-		if (!vertexLine.starts_with("vertex"))
-			continue;
-
-		GetVertex(std::string(vertexLine), vertices[vertexCount]);
-		if (++vertexCount == vertices.size())
+		if (line.starts_with("outer loop"))
 		{
-			Triangle triangle{ vertices[0], vertices[1], vertices[2] };
+			Triangle triangle;
+			GetTriangle(input, triangle);
 			triangles.push_back(triangle.Normalized());
-			vertexCount = 0;
 		}
 	}
 
@@ -884,105 +873,92 @@ void RunHashBenchmarks(std::size_t iterations)
 		<< 1'000'000'000.0 / mixerNs << " mixes/sec"
 		<< " checksum=" << mixerChecksum << '\n';
 
-	Point3 parsedPoint;
-	const std::string vertexLine("vertex 1.25 -2.5 3.75");
-	GetVertex(vertexLine, parsedPoint);
-	if (parsedPoint.x != 1.25 || parsedPoint.y != -2.5 || parsedPoint.z != 3.75)
-		throw std::runtime_error("GetVertex benchmark validation failed.");
+	TemporaryStlFile parserStl(
+		"vertex 1.25 -2.5 3.75\n"
+		"vertex -1.25e-2 2.5e+1 3.75e0\n"
+		"vertex -1.000000e+00 -2.500000e-01 3.750000e+00\n");
+	std::ifstream parserInput(parserStl.path());
+	Triangle parsedTriangle;
+	GetTriangle(parserInput, parsedTriangle);
+	if (parsedTriangle[0].x != 1.25 || parsedTriangle[0].y != -2.5 ||
+		parsedTriangle[0].z != 3.75 || parsedTriangle[1].x != -0.0125 ||
+		parsedTriangle[1].y != 25.0 || parsedTriangle[1].z != 3.75 ||
+		parsedTriangle[2].x != -1.0 || parsedTriangle[2].y != -0.25 ||
+		parsedTriangle[2].z != 3.75)
+	{
+		throw std::runtime_error("GetTriangle benchmark validation failed.");
+	}
 
 	std::uint64_t parserChecksum = 0;
+	Triangle measuredTriangle;
 	const auto parserStart = Clock::now();
 	for (std::size_t index = 0; index < iterations; ++index)
 	{
-		GetVertex(vertexLine, parsedPoint);
-		parserChecksum += static_cast<std::uint64_t>(parsedPoint.x * 1'000.0)
-			+ static_cast<std::uint64_t>(parsedPoint.y * 1'000.0)
-			+ static_cast<std::uint64_t>(parsedPoint.z * 1'000.0);
+		parserInput.clear();
+		parserInput.seekg(0);
+		GetTriangle(parserInput, measuredTriangle);
+		parserChecksum += hashPoint(measuredTriangle[0], EPSILON);
 	}
 	const auto parserEnd = Clock::now();
-	if (parsedPoint.x != 1.25 || parsedPoint.y != -2.5 || parsedPoint.z != 3.75)
-		throw std::runtime_error("GetVertex benchmark result mismatch.");
+	const std::uint64_t expectedParserChecksum =
+		static_cast<std::uint64_t>(hashPoint(parsedTriangle[0], EPSILON)) * iterations;
+	if (parserChecksum != expectedParserChecksum ||
+		measuredTriangle[0].x != 1.25 || measuredTriangle[0].y != -2.5 ||
+		measuredTriangle[0].z != 3.75 || measuredTriangle[1].x != -0.0125 ||
+		measuredTriangle[1].y != 25.0 || measuredTriangle[1].z != 3.75 ||
+		measuredTriangle[2].x != -1.0 || measuredTriangle[2].y != -0.25 ||
+		measuredTriangle[2].z != 3.75)
+	{
+		throw std::runtime_error("GetTriangle benchmark result mismatch.");
+	}
 
 	const double parserNs = std::chrono::duration_cast<Duration>(
 		parserEnd - parserStart).count() / static_cast<double>(iterations);
 
-	std::cout << std::left << std::setw(34) << "GetVertex-reference"
+	std::cout << std::left << std::setw(34) << "GetTriangle-stream-parser"
 		<< std::right << std::fixed << std::setprecision(3)
 		<< " time=" << parserNs << " ns/op"
 		<< " throughput=" << std::setprecision(2)
-		<< 1'000'000'000.0 / parserNs << " parses/sec"
+		<< 1'000'000'000.0 / parserNs << " triangles/sec"
 		<< " checksum=" << parserChecksum << '\n';
+}
 
-	const char boundedVertexStorage[] = "vertex 1.25 2.5 3.75suffix";
-	const std::string boundedVertexLine(
-		boundedVertexStorage, sizeof("vertex 1.25 2.5 3.75") - 1);
-	Point3 parsedBoundedPoint;
-	GetVertex(boundedVertexLine, parsedBoundedPoint);
-	if (parsedBoundedPoint.x != 1.25 || parsedBoundedPoint.y != 2.5 ||
-		parsedBoundedPoint.z != 3.75)
+void ValidateHashDistribution()
+{
+	constexpr std::uint32_t bucketCount = 4096;
+	constexpr std::size_t sampleCount = 65'536;
+
+	const auto validate = [](const char* name, const auto& bucketFor)
 	{
-		throw std::runtime_error("Bounded GetVertex benchmark validation failed.");
-	}
+		std::vector<std::uint32_t> occupancy(bucketCount, 0);
+		for (std::size_t index = 0; index < sampleCount; ++index)
+			++occupancy[bucketFor(index)];
 
-	std::uint64_t boundedParserChecksum = 0;
-	const auto boundedParserStart = Clock::now();
-	for (std::size_t index = 0; index < iterations; ++index)
+		const auto emptyBuckets = std::count(occupancy.begin(), occupancy.end(), 0u);
+		const auto maximumOccupancy = *std::max_element(occupancy.begin(), occupancy.end());
+		if (emptyBuckets != 0 || maximumOccupancy > 64)
+			throw std::runtime_error(std::string("Hash distribution validation failed: ") + name);
+	};
+
+	validate("hashPoint", [](std::size_t index)
 	{
-		GetVertex(boundedVertexLine, parsedBoundedPoint);
-		boundedParserChecksum += static_cast<std::uint64_t>(parsedBoundedPoint.x * 1'000.0)
-			+ static_cast<std::uint64_t>(parsedBoundedPoint.y * 1'000.0)
-			+ static_cast<std::uint64_t>(parsedBoundedPoint.z * 1'000.0);
-	}
-	const auto boundedParserEnd = Clock::now();
-	const std::uint64_t expectedBoundedParserChecksum =
-		7'500ULL * static_cast<std::uint64_t>(iterations);
-	if (parsedBoundedPoint.x != 1.25 || parsedBoundedPoint.y != 2.5 ||
-		parsedBoundedPoint.z != 3.75 || boundedParserChecksum != expectedBoundedParserChecksum)
+		const double coordinate = static_cast<double>(index % 1'000'000) * 1e-6;
+		const Point3 point{ coordinate, -coordinate * 0.75, coordinate * 1.25 };
+		return static_cast<std::size_t>(hashPoint(point, 1e-6) % bucketCount);
+	});
+	validate("hashTriangle", [](std::size_t index)
 	{
-		throw std::runtime_error("Bounded GetVertex benchmark result mismatch.");
-	}
-	const double boundedParserNs = std::chrono::duration_cast<Duration>(
-		boundedParserEnd - boundedParserStart).count() / static_cast<double>(iterations);
-
-	std::cout << std::left << std::setw(34) << "GetVertex-bounded-input"
-		<< std::right << std::fixed << std::setprecision(3)
-		<< " time=" << boundedParserNs << " ns/op"
-		<< " throughput=" << std::setprecision(2)
-		<< 1'000'000'000.0 / boundedParserNs << " parses/sec"
-		<< " checksum=" << boundedParserChecksum << '\n';
-
-	const std::string negativeScientificVertexLine(
-		"vertex -1.000000e+00 -2.500000e-01 -3.750000e+00");
-	Point3 parsedNegativePoint;
-	GetVertex(negativeScientificVertexLine, parsedNegativePoint);
-	if (parsedNegativePoint.x != -1.0 || parsedNegativePoint.y != -0.25 ||
-		parsedNegativePoint.z != -3.75)
-	{
-		throw std::runtime_error("Negative scientific-notation parser benchmark validation failed.");
-	}
-
-	const auto negativeParserStart = Clock::now();
-	for (std::size_t index = 0; index < iterations; ++index)
-		GetVertex(negativeScientificVertexLine, parsedNegativePoint);
-	const auto negativeParserEnd = Clock::now();
-	if (parsedNegativePoint.x != -1.0 || parsedNegativePoint.y != -0.25 ||
-		parsedNegativePoint.z != -3.75)
-	{
-		throw std::runtime_error("Negative scientific-notation parser benchmark result mismatch.");
-	}
-	const double negativeParserNs = std::chrono::duration_cast<Duration>(
-		negativeParserEnd - negativeParserStart).count() / static_cast<double>(iterations);
-
-	std::cout << std::left << std::setw(34) << "GetVertex-negative-scientific"
-		<< std::right << std::fixed << std::setprecision(3)
-		<< " time=" << negativeParserNs << " ns/op"
-		<< " throughput=" << std::setprecision(2)
-		<< 1'000'000'000.0 / negativeParserNs << " parses/sec"
-		<< " checksum=" << hashPoint(parsedNegativePoint, EPSILON) << '\n';
+		const double coordinate = static_cast<double>(index % 1'000'000) * 1e-6;
+		const Point3 a{ coordinate, coordinate * 0.25, -coordinate * 0.5 };
+		const Point3 b{ coordinate + 1.0, -coordinate * 0.75, coordinate * 1.25 };
+		const Point3 c{ -coordinate, coordinate * 0.5, coordinate + 2.0 };
+		return static_cast<std::size_t>(hashTriangle(a, b, c, bucketCount));
+	});
 }
 
 void RunTriangleHashDistributionBenchmark(std::size_t iterations)
 {
+	ValidateHashDistribution();
 	constexpr std::uint32_t distributionBucketCount = 4096;
 	std::vector<std::uint32_t> occupancy(distributionBucketCount, 0);
 

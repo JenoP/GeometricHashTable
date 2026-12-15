@@ -79,8 +79,8 @@ int main(int argc, char* argv[])
 		std::ios_base::sync_with_stdio(false);
 		std::cin.tie(nullptr);
 
-		const auto& stlFileStr = (argc == 3 ? argv[1] : "");
-		const auto& triangleStr = (argc == 3 ? argv[2] : "");
+		const auto stlFileStr = (argc == 3 ? argv[1] : "");
+		const auto triangleStr = (argc == 3 ? argv[2] : "");
 
 		if (argc != 3 || !std::filesystem::exists(stlFileStr) ||
 			triangleStr == "")

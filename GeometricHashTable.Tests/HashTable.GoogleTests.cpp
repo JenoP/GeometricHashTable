@@ -110,6 +110,17 @@ Triangle BuildTriangle(double x1, double y1, double z1,
 	return triangle.Normalized();
 }
 
+Triangle ReadTriangle(const std::string& contents) {
+	TemporaryStlFile file(contents);
+	std::ifstream stlFile(file.path());
+	if (!stlFile)
+		throw std::runtime_error("Unable to open temporary STL file for triangle parsing.");
+
+	Triangle triangle;
+	GetTriangle(stlFile, triangle);
+	return triangle;
+}
+
 std::filesystem::path WavySurfacePath() {
 	const std::filesystem::path fixtureRelative =
 		std::filesystem::path("GeometricHashTable.Console") / "wavy_surface_100000.stl";
@@ -321,31 +332,39 @@ TEST(TriangleTests, ExplicitNormalizationSortsVerticesAndDefaultIsOrigin) {
 	EXPECT_EQ(defaultTriangle, originTriangle);
 }
 
-TEST(VertexParsingTests, AcceptsPositiveNegativeAndScientificCoordinates) {
-	Point3 point;
-	GetVertex("vertex 1.25 -2.5 3.75", point);
-	EXPECT_DOUBLE_EQ(point.x, 1.25);
-	EXPECT_DOUBLE_EQ(point.y, -2.5);
-	EXPECT_DOUBLE_EQ(point.z, 3.75);
+TEST(TriangleParsingTests, ParsesSignedAndScientificCoordinatesFromVertexRecords) {
+	const Triangle triangle = ReadTriangle(
+		"vertex 1.25 -2.5 3.75\n"
+		"vertex -1.25e-2 2.5e+1 3.75e0\n"
+		"vertex -1.000000e+00 -2.500000e-01 3.750000e+00\n");
 
-	GetVertex("vertex -1.25e-2 2.5e+1 3.75e0", point);
-	EXPECT_DOUBLE_EQ(point.x, -0.0125);
-	EXPECT_DOUBLE_EQ(point.y, 25.0);
-	EXPECT_DOUBLE_EQ(point.z, 3.75);
+	EXPECT_DOUBLE_EQ(triangle[0].x, 1.25);
+	EXPECT_DOUBLE_EQ(triangle[0].y, -2.5);
+	EXPECT_DOUBLE_EQ(triangle[0].z, 3.75);
+	EXPECT_DOUBLE_EQ(triangle[1].x, -0.0125);
+	EXPECT_DOUBLE_EQ(triangle[1].y, 25.0);
+	EXPECT_DOUBLE_EQ(triangle[1].z, 3.75);
+	EXPECT_DOUBLE_EQ(triangle[2].x, -1.0);
+	EXPECT_DOUBLE_EQ(triangle[2].y, -0.25);
+	EXPECT_DOUBLE_EQ(triangle[2].z, 3.75);
 }
 
-TEST(VertexParsingTests, ParsesNegativeScientificNotationCoordinates) {
-	Point3 point;
-	GetVertex("vertex -1.000000e+00 -2.500000e-01 3.750000e+00", point);
-	EXPECT_DOUBLE_EQ(point.x, -1.0);
-	EXPECT_DOUBLE_EQ(point.y, -0.25);
-	EXPECT_DOUBLE_EQ(point.z, 3.75);
+TEST(TriangleParsingTests, SkipsNonVertexRecordsBetweenVertices) {
+	const Triangle triangle = ReadTriangle(
+		"vertex 1 2 3\n"
+		"facet normal 0 0 1\n"
+		"vertex 4 5 6\n"
+		"endfacet\n"
+		"vertex 7 8 9\n");
+
+	EXPECT_EQ(triangle[0].x, 1.0);
+	EXPECT_EQ(triangle[1].x, 4.0);
+	EXPECT_EQ(triangle[2].x, 7.0);
 }
 
-TEST(VertexParsingTests, NonVertexTextFailsNumericConversion) {
-	Point3 point;
-	EXPECT_THROW(GetVertex("facet normal 0 0 0", point), std::runtime_error);
-	EXPECT_THROW(GetVertex("not-a-vertex 0 1 2", point), std::runtime_error);
+TEST(TriangleParsingTests, InvalidVertexCoordinatesThrowSystemError) {
+	EXPECT_THROW(ReadTriangle("vertex invalid 0 0\n"), std::system_error);
+	EXPECT_THROW(ReadTriangle("vertex 1e9999 0 0\n"), std::system_error);
 }
 
 TEST(HashTests, TriangleHashIsOrderIndependentAndBounded) {
@@ -859,41 +878,21 @@ TEST(TriangleTests, NormalizationPreservesDuplicateVertices) {
 	EXPECT_EQ(triangle[2], distinct);
 }
 
-TEST(VertexParsingTests, RejectsIncompleteScientificNotationBeforeFinalCoordinate) {
-	Point3 point;
-	EXPECT_THROW(GetVertex("vertex 1e 0 0", point), std::runtime_error);
-
-	point = Point3{};
-	EXPECT_THROW(GetVertex("vertex 1 2e 0", point), std::runtime_error);
+TEST(TriangleParsingTests, IncompleteCoordinatesThrowSystemError) {
+	EXPECT_THROW(ReadTriangle("vertex 1e 0 0\n"), std::system_error);
+	EXPECT_THROW(ReadTriangle("vertex 1 2e 0\n"), std::system_error);
+	EXPECT_THROW(ReadTriangle("vertex 1 2\n"), std::system_error);
 }
 
-TEST(VertexParsingTests, MalformedNumericCoordinatesThrowSystemError) {
-	Point3 point;
-	EXPECT_THROW(GetVertex("vertex invalid 0 0", point), std::system_error);
-	EXPECT_THROW(GetVertex("vertex 1 invalid 0", point), std::system_error);
-	EXPECT_THROW(GetVertex("vertex 1 2 invalid", point), std::system_error);
-}
+TEST(TriangleParsingTests, RetainsParsedCoordinatesWhenLaterCoordinateFails) {
+	TemporaryStlFile file("vertex 4 5 invalid\n");
+	std::ifstream stlFile(file.path());
+	Triangle triangle;
 
-TEST(VertexParsingTests, EarlierCoordinatesRemainAssignedWhenLaterParsingFails) {
-	Point3 point{ 10.0, 20.0, 30.0 };
-
-	EXPECT_THROW(GetVertex("vertex 4 5 invalid", point), std::runtime_error);
-	EXPECT_DOUBLE_EQ(point.x, 4.0);
-	EXPECT_DOUBLE_EQ(point.y, 5.0);
-	EXPECT_DOUBLE_EQ(point.z, 30.0);
-}
-
-TEST(VertexParsingTests, MissingZCoordinateThrows) {
-	Point3 point;
-	EXPECT_THROW(GetVertex("vertex 1 2 ", point), std::runtime_error);
-}
-
-TEST(VertexParsingTests, MissingXOrYCoordinateThrows) {
-	Point3 point;
-	EXPECT_THROW(GetVertex("vertex  2 3", point), std::runtime_error);
-
-	point = Point3{};
-	EXPECT_THROW(GetVertex("vertex 1  3", point), std::runtime_error);
+	EXPECT_THROW(GetTriangle(stlFile, triangle), std::system_error);
+	EXPECT_DOUBLE_EQ(triangle[0].x, 4.0);
+	EXPECT_DOUBLE_EQ(triangle[0].y, 5.0);
+	EXPECT_DOUBLE_EQ(triangle[0].z, 0.0);
 }
 
 TEST(HashTests, QuantizesZeroAndNegativeHalfToleranceDeterministically) {
@@ -1053,28 +1052,19 @@ TEST(HashTableTests, WavyFixtureReturnsFalseForAbsentTriangle) {
 	EXPECT_FALSE(table.Lookup(missing));
 }
 
-TEST(VertexParsingTests, OutOfRangeCoordinatesThrow) {
-	Point3 point;
-	EXPECT_THROW(GetVertex("vertex 1e9999 0 0", point), std::runtime_error);
+TEST(TriangleParsingTests, ParsesVerySmallFiniteCoordinates) {
+	const Triangle triangle = ReadTriangle(
+		"vertex 1e-300 -2e-300 3e-300\n"
+		"vertex 4e-300 -5e-300 6e-300\n"
+		"vertex 7e-300 -8e-300 9e-300\n");
 
-	point = Point3{};
-	EXPECT_THROW(GetVertex("vertex 0 1e9999 0", point), std::runtime_error);
-
-	point = Point3{};
-	EXPECT_THROW(GetVertex("vertex 0 0 1e9999", point), std::runtime_error);
+	EXPECT_DOUBLE_EQ(triangle[0].x, 1e-300);
+	EXPECT_DOUBLE_EQ(triangle[0].y, -2e-300);
+	EXPECT_DOUBLE_EQ(triangle[0].z, 3e-300);
 }
 
-TEST(VertexParsingTests, ParsesVerySmallFiniteCoordinates) {
-	Point3 point;
-	GetVertex("vertex 1e-300 -2e-300 3e-300", point);
-	EXPECT_DOUBLE_EQ(point.x, 1e-300);
-	EXPECT_DOUBLE_EQ(point.y, -2e-300);
-	EXPECT_DOUBLE_EQ(point.z, 3e-300);
-}
-
-TEST(VertexParsingTests, VertexPrefixWithoutCoordinatesFailsConversion) {
-	Point3 point;
-	EXPECT_THROW(GetVertex("vertex ", point), std::runtime_error);
+TEST(TriangleParsingTests, MissingCoordinatesThrowSystemError) {
+	EXPECT_THROW(ReadTriangle("vertex \n"), std::system_error);
 }
 
 TEST(HashTests, NearbyCoordinatesInSameQuantizationCellHashIdentically) {
@@ -1295,45 +1285,15 @@ TEST(TriangleTests, GetNormalizedTriangleProducesDeterministicLexicographicVerti
 	EXPECT_EQ(normalized[2], (Point3{ 3.0, -1.0, 2.0 }));
 }
 
-TEST(VertexParsingTests, ParsesBoundedSourceRangesWithoutTrailingStorage) {
-	const char storage[] = "vertex 1 2 3suffix";
-	Point3 point;
+TEST(TriangleParsingTests, IgnoresTrailingTextAfterTheThirdCoordinate) {
+	const Triangle triangle = ReadTriangle(
+		"vertex 1 2 3 trailing\n"
+		"vertex 4 5 6suffix\n"
+		"vertex 7 8 9e\n");
 
-	const std::string_view completeVertex(storage, sizeof("vertex 1 2 3") - 1);
-	GetVertex(std::string(completeVertex), point);
-	EXPECT_EQ(point, (Point3{ 1.0, 2.0, 3.0 }));
-
-	const std::string_view missingLastCoordinate(storage, sizeof("vertex 1 2 ") - 1);
-	EXPECT_THROW(GetVertex(std::string(missingLastCoordinate), point), std::runtime_error);
-}
-
-TEST(VertexParsingTests, AcceptsNumericPrefixAndIgnoresTrailingTokensAfterThirdCoordinate) {
-	Point3 point;
-	EXPECT_NO_THROW(GetVertex("vertex 1 2 3e", point));
-	EXPECT_EQ(point, (Point3{ 1.0, 2.0, 3.0 }));
-
-	EXPECT_NO_THROW(GetVertex("vertex 1 2 3 trailing", point));
-	EXPECT_EQ(point, (Point3{ 1.0, 2.0, 3.0 }));
-}
-
-TEST(VertexParsingTests, CharacterizesNonFiniteCoordinateParsing) {
-	Point3 point;
-	GetVertex("vertex nan 0 0", point);
-	EXPECT_TRUE(std::isnan(point.x));
-	EXPECT_DOUBLE_EQ(point.y, 0.0);
-	EXPECT_DOUBLE_EQ(point.z, 0.0);
-
-	GetVertex("vertex 0 inf 0", point);
-	EXPECT_DOUBLE_EQ(point.x, 0.0);
-	EXPECT_TRUE(std::isinf(point.y));
-	EXPECT_GT(point.y, 0.0);
-	EXPECT_DOUBLE_EQ(point.z, 0.0);
-
-	GetVertex("vertex 0 0 -inf", point);
-	EXPECT_DOUBLE_EQ(point.x, 0.0);
-	EXPECT_DOUBLE_EQ(point.y, 0.0);
-	EXPECT_TRUE(std::isinf(point.z));
-	EXPECT_LT(point.z, 0.0);
+	EXPECT_DOUBLE_EQ(triangle[0].z, 3.0);
+	EXPECT_DOUBLE_EQ(triangle[1].z, 6.0);
+	EXPECT_DOUBLE_EQ(triangle[2].z, 9.0);
 }
 
 TEST(HashTests, QuantizationHandlesNegativeZeroAndExactToleranceBoundary) {
@@ -1448,4 +1408,33 @@ TEST(HashTableTests, NearAndOutsideToleranceRemainDistinctAcrossAllAxes) {
 		10.0, 21.0, 30.0);
 	EXPECT_TRUE(table.Lookup(inside));
 	EXPECT_FALSE(table.Lookup(outside));
+}
+
+TEST(HashTests, StructuredPointAndTriangleInputsDistributeAcrossBuckets) {
+	constexpr std::size_t sampleCount = 65'536;
+	constexpr std::size_t bucketCount = 4'096;
+
+	const auto expectDistribution = [](const auto& bucketFor) {
+		std::array<std::uint32_t, bucketCount> occupancy{};
+		for (std::size_t index = 0; index < sampleCount; ++index)
+			++occupancy[bucketFor(index)];
+
+		const auto emptyBuckets = std::count(occupancy.begin(), occupancy.end(), 0u);
+		const auto maximumOccupancy = *std::max_element(occupancy.begin(), occupancy.end());
+		EXPECT_EQ(emptyBuckets, 0);
+		EXPECT_LE(maximumOccupancy, 64u);
+	};
+
+	expectDistribution([](std::size_t index) {
+		const double coordinate = static_cast<double>(index % 1'000'000) * 1e-6;
+		const Point3 point{ coordinate, -coordinate * 0.75, coordinate * 1.25 };
+		return static_cast<std::size_t>(hashPoint(point, EPSILON) % bucketCount);
+	});
+	expectDistribution([](std::size_t index) {
+		const double coordinate = static_cast<double>(index % 1'000'000) * 1e-6;
+		const Point3 a{ coordinate, coordinate * 0.25, -coordinate * 0.5 };
+		const Point3 b{ coordinate + 1.0, -coordinate * 0.75, coordinate * 1.25 };
+		const Point3 c{ -coordinate, coordinate * 0.5, coordinate + 2.0 };
+		return static_cast<std::size_t>(hashTriangle(a, b, c, static_cast<std::uint32_t>(bucketCount)));
+	});
 }
