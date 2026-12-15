@@ -1136,7 +1136,8 @@ TEST(HashTableTests, InterleavedNonVertexRecordPreventsIntendedTriangleLookup) {
 		"endsolid interleaved_records\n");
 	HashTable table(1'000'000);
 
-	EXPECT_NO_THROW(table.Construct(file.path().string()));
+	ASSERT_NO_THROW(table.Construct(file.path().string()));
+	EXPECT_TRUE(table.Lookup(BuildTriangle(0, 0, 0, 0, 0, 0, 1, 0, 0)));
 	EXPECT_FALSE(table.Lookup(BuildTriangle(0, 0, 0, 1, 0, 0, 0, 1, 0)));
 	EXPECT_FALSE(table.Lookup(BuildTriangle(99, 99, 99, 98, 99, 99, 99, 98, 99)));
 }

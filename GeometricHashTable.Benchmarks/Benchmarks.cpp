@@ -537,10 +537,12 @@ void RunInterleavedRecordLookupBenchmarks(std::size_t iterations)
 	HashTable table(4'096);
 	table.Construct(file.path().string());
 
-	const Triangle retained = BuildTriangle(0, 0, 0, 1, 0, 0, 0, 1, 0);
+	const Triangle retained = BuildTriangle(0, 0, 0, 0, 0, 0, 1, 0, 0);
+	const Triangle intended = BuildTriangle(0, 0, 0, 1, 0, 0, 0, 1, 0);
 	const Triangle absent = BuildTriangle(5, 5, 5, 6, 5, 5, 5, 6, 5);
-	std::cout << "\nInterleaved STL record lookup validation (" << iterations << " iterations)\n";
-	RunLookupBenchmark("lookup-interleaved-record-hit", table, retained, iterations, true);
+	std::cout << "\nInterleaved STL record current-behavior validation (" << iterations << " iterations)\n";
+	RunLookupBenchmark("lookup-interleaved-parsed-hit", table, retained, iterations, true);
+	RunLookupBenchmark("lookup-interleaved-intended-miss", table, intended, iterations, false);
 	RunLookupBenchmark("lookup-interleaved-record-miss", table, absent, iterations, false);
 
 	TemporaryStlFile incompleteThenValid(
