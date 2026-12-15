@@ -81,8 +81,8 @@ namespace Geometry
 	inline void GetTriangle(std::ifstream& stlFile, Triangle& triangle)
 	{
 		std::string stlLine;
+		const auto& end = stlLine.data() + stlLine.size();
 		ParseResult result;
-		char* end;
 
 		for (auto& vertex : triangle)
 		{
@@ -90,7 +90,6 @@ namespace Geometry
 				stlLine.starts_with(VERTEX_STR))
 			{
 				result.ptr = stlLine.data() + VERTEX_LEN;
-				end = stlLine.data() + stlLine.size();
 
 				for (auto* point : { &vertex.x, &vertex.y, &vertex.z })
 				{
