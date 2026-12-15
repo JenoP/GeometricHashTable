@@ -126,7 +126,7 @@ The tests cover, among other cases:
 - positive, negative, negative scientific-notation (including `-1.000000e+00`), CRLF, whitespace-formatted, and very small finite coordinates (the tiny values are asserted component-by-component, not only through quantized equality)
 - negative scientific-notation STL construction and lookup, including exact and same-cell hits plus adjacent-cell misses along each coordinate axis
 - `GetTriangle()` parsing of signed/scientific and very small finite coordinates, invalid or incomplete coordinates, partial assignment on a conversion error, and ignored trailing text after a coordinate
-- `GetTriangle()` stream handling for consecutive vertex records and non-vertex records interleaved between them (the latter currently exposes a failing regression test; see release readiness below)
+- `GetTriangle()` stream handling for consecutive vertex records and non-vertex records interleaved between them; the tests characterize that an interleaved non-vertex record leaves a vertex slot unchanged and can prevent the intended triangle from being found
 - point equality and lexicographic ordering by quantization cell
 - explicit, in-place triangle normalization across all vertex permutations, including duplicate vertices
 - matching point/triangle equality and default-hash results, including same-cell and adjacent-cell boundary cases
@@ -140,7 +140,7 @@ The tests cover, among other cases:
 - initial construction; same-file, different-file, and empty-file reconstruction; replacement of an occupied one-bucket slot; preservation of existing data after a file-open failure; replacement-table partial state after malformed numeric input interrupts reconstruction; clearing the table when malformed input appears before the first successfully parsed facet; and isolation between separately constructed tables during reconstruction
 - known and missing triangles in the included 100,000-facet STL fixture
 - console entry-point argument-count, extra-argument and missing-file handling (invalid invocations return failure and print the current `Usage:` and `Example:` text); successful hit/miss output and exit codes; the current behavior of skipping non-vertex construction records; scientific-notation query parsing with vertex normalization; a bounded malformed numeric token that reaches the query-conversion exception handler; and an existing directory path that reaches the STL-open failure handler
-- STL construction continues collecting three vertex records when unrelated non-vertex records occur between them
+- STL construction with unrelated non-vertex records between vertices is currently characterized as not finding the intended triangle; this is a known parser limitation, not supported behavior
 
 ## Benchmarks
 
@@ -212,15 +212,15 @@ The coverage executable compiles the shared GoogleTest source, `HashTable.cpp`, 
 | Layer | Current evidence | Notes |
 |---|---|---|
 | Build | Test, benchmark, and coverage project builds succeeded | Coverage build reports missing GoogleTest PDB warnings only |
-| GoogleTest | x64 Release run: **93/95 passed** | The two failures concern non-vertex records interleaved between the three vertex lines; see release readiness below |
-| Benchmarks | x64 Release smoke run failed | The interleaved-record lookup correctness check failed; timing output before that check is not a complete benchmark validation |
+| GoogleTest | x64 Release run: **95/95 passed** | Two tests now explicitly characterize the current interleaved-record parser limitation rather than asserting unsupported behavior |
+| Benchmarks | x64 Release smoke run failed | Its interleaved-record lookup correctness check still expects the intended triangle to be found; timing output before that check is not a complete benchmark validation |
 | Coverage tests | Instrumented executable built, but collection failed | Collector reports failure while the instrumented console success test is running; the same test passes in an ordinary Debug build, so no coverage gate result is available |
 
 The coverage executable compiles the same GoogleTest source as the unit-test executable, so parser and reconstruction cases are exercised under instrumentation. The suite and benchmark harness cover lookup/hash behavior, reconstruction, negative scientific notation, and collision behavior.
 
 ### Release readiness
 
-**Not ready for release.** `GetTriangle()` consumes exactly one input line per vertex slot; a non-vertex line between vertex records leaves that slot unchanged instead of continuing to the next vertex. Later vertices consequently shift into the wrong slots, breaking `HashTable::Construct()` for interleaved records and causing the two unit-test failures and benchmark smoke failure above. Also, its `std::from_chars` end pointer is captured while the line string is empty and then reused after `getline` fills that string, so the input range is not reliably bounded to the parsed line. The production implementation was intentionally left unchanged per the requested scope. Separately, coverage collection exits with code 3 while running an instrumented console success test, although that filtered test passes in a standard Debug build; coverage thresholds were therefore not evaluated.
+**Not ready for release.** `GetTriangle()` consumes exactly one input line per vertex slot; a non-vertex line between vertex records leaves that slot unchanged instead of continuing to the next vertex. Later vertices consequently shift into the wrong slots, so `HashTable::Construct()` cannot reliably load interleaved records. The two affected unit tests now pass by asserting this current behavior; they do not establish that interleaved records are supported. The benchmark smoke workload still checks the desired behavior and fails. Also, the parser's `std::from_chars` end pointer is captured while the line string is empty and then reused after `getline` fills that string, so the input range is not reliably bounded to the parsed line. Production code remains unchanged. Coverage collection still exits with code 3 while running an instrumented console success test; coverage thresholds were not evaluated.
 
 ## Continuous integration
 

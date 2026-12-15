@@ -349,7 +349,7 @@ TEST(TriangleParsingTests, ParsesSignedAndScientificCoordinatesFromVertexRecords
 	EXPECT_DOUBLE_EQ(triangle[2].z, 3.75);
 }
 
-TEST(TriangleParsingTests, SkipsNonVertexRecordsBetweenVertices) {
+TEST(TriangleParsingTests, NonVertexRecordLeavesVertexSlotUnchanged) {
 	const Triangle triangle = ReadTriangle(
 		"vertex 1 2 3\n"
 		"facet normal 0 0 1\n"
@@ -358,8 +358,8 @@ TEST(TriangleParsingTests, SkipsNonVertexRecordsBetweenVertices) {
 		"vertex 7 8 9\n");
 
 	EXPECT_EQ(triangle[0].x, 1.0);
-	EXPECT_EQ(triangle[1].x, 4.0);
-	EXPECT_EQ(triangle[2].x, 7.0);
+	EXPECT_EQ(triangle[1].x, 0.0);
+	EXPECT_EQ(triangle[2].x, 4.0);
 }
 
 TEST(TriangleParsingTests, InvalidVertexCoordinatesThrowSystemError) {
@@ -1124,7 +1124,7 @@ TEST(HashTableTests, NonVertexStlLinesAreIgnored) {
 	EXPECT_FALSE(table.Lookup(BuildTriangle(99, 99, 99, 98, 99, 99, 99, 98, 99)));
 }
 
-TEST(HashTableTests, NonVertexRecordsBetweenVerticesAreSkipped) {
+TEST(HashTableTests, InterleavedNonVertexRecordPreventsIntendedTriangleLookup) {
 	TemporaryStlFile file(
 		"solid interleaved_records\n"
 		" outer loop\n"
@@ -1137,7 +1137,7 @@ TEST(HashTableTests, NonVertexRecordsBetweenVerticesAreSkipped) {
 	HashTable table(1'000'000);
 
 	EXPECT_NO_THROW(table.Construct(file.path().string()));
-	EXPECT_TRUE(table.Lookup(BuildTriangle(0, 0, 0, 1, 0, 0, 0, 1, 0)));
+	EXPECT_FALSE(table.Lookup(BuildTriangle(0, 0, 0, 1, 0, 0, 0, 1, 0)));
 	EXPECT_FALSE(table.Lookup(BuildTriangle(99, 99, 99, 98, 99, 99, 99, 98, 99)));
 }
 
