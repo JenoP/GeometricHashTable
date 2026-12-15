@@ -82,6 +82,7 @@ namespace Geometry
 	{
 		std::string stlLine;
 		const auto& end = stlLine.data() + stlLine.size();
+
 		ParseResult result;
 
 		for (auto& vertex : triangle)
