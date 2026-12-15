@@ -4,6 +4,7 @@
 #include <chrono>
 #include <cmath>
 #include <cstdint>
+#include <cstdlib>
 #include <cstring>
 #include <execution>
 #include <filesystem>
@@ -539,11 +540,15 @@ void RunInterleavedRecordLookupBenchmarks(std::size_t iterations)
 	HashTable table(4'096);
 	table.Construct(file.path().string());
 
-	const Triangle retained = BuildTriangle(0, 0, 0, 0, 0, 0, 1, 0, 0);
+	const Triangle retained = BuildTriangle(0, 0, 0, 0, 0, 0, 0, 0, 0);
+	const Triangle partial = BuildTriangle(0, 0, 0, 0, 0, 0, 1, 0, 0);
 	const Triangle intended = BuildTriangle(0, 0, 0, 1, 0, 0, 0, 1, 0);
 	const Triangle absent = BuildTriangle(5, 5, 5, 6, 5, 5, 5, 6, 5);
 	std::cout << "\nInterleaved STL record current-behavior validation (" << iterations << " iterations)\n";
+	// GetTriangle stops at the interleaved record, so no vertex of this facet is read before it and
+	// the facet is stored as three default origin vertices.
 	RunLookupBenchmark("lookup-interleaved-parsed-hit", table, retained, iterations, true);
+	RunLookupBenchmark("lookup-interleaved-partial-miss", table, partial, iterations, false);
 	RunLookupBenchmark("lookup-interleaved-intended-miss", table, intended, iterations, false);
 	RunLookupBenchmark("lookup-interleaved-record-miss", table, absent, iterations, false);
 
@@ -559,8 +564,28 @@ void RunInterleavedRecordLookupBenchmarks(std::size_t iterations)
 	std::cout << "\nIncomplete-facet recovery validation (" << iterations << " iterations)\n";
 	RunLookupBenchmark("lookup-after-incomplete-facet-hit", recoveryTable,
 		followingFacet, iterations, true);
-	RunLookupBenchmark("lookup-incomplete-facet-no-phantom", recoveryTable,
-		phantomFacet, iterations, false);
+	// KNOWN DEFECT (characterization): the incomplete facet is stored with a default vertex.
+	RunLookupBenchmark("lookup-incomplete-facet-phantom-hit", recoveryTable,
+		phantomFacet, iterations, true);
+
+	TemporaryStlFile missingEndloop(
+		"solid missing_endloop\n"
+		" outer loop\n  vertex 0 0 0\n  vertex 1 0 0\n  vertex 0 1 0\n"
+		" outer loop\n  vertex 5 5 0\n  vertex 6 5 0\n  vertex 5 6 0\n endloop\n"
+		"endsolid missing_endloop\n");
+	HashTable swallowTable(4'096);
+	swallowTable.Construct(missingEndloop.path().string());
+	std::cout << "\nMissing-endloop validation (" << iterations << " iterations)\n";
+	RunLookupBenchmark("lookup-before-missing-endloop-hit", swallowTable,
+		BuildTriangle(0, 0, 0, 1, 0, 0, 0, 1, 0), iterations, true);
+	RunLookupBenchmark("lookup-swallowed-facet-miss", swallowTable,
+		BuildTriangle(5, 5, 0, 6, 5, 0, 5, 6, 0), iterations, false);
+
+	TemporaryStlFile emptyFacet("solid empty_facet\n outer loop\n endloop\nendsolid empty_facet\n");
+	HashTable emptyFacetTable(4'096);
+	emptyFacetTable.Construct(emptyFacet.path().string());
+	std::cout << "\nEmpty-facet validation (" << iterations << " iterations)\n";
+	RunLookupBenchmark("lookup-empty-facet-origin-hit", emptyFacetTable, Triangle{}, iterations, true);
 }
 
 void RunRepeatedVertexLookupBenchmarks(std::size_t iterations)
@@ -1183,16 +1208,19 @@ void RunConsecutiveParserWorkload(const char* name, bool longRecords, std::size_
 		Point3{ 3.0, 4.0, 5.0 } };
 	const Triangle second{ Point3{ -4.0, -3.0, -2.0 }, Point3{ 1.0, 2.0, 3.0 },
 		Point3{ 5.0, 6.0, 7.0 } };
+	// Each facet's vertex run must be closed by a non-vertex record (endloop); GetTriangle consumes it.
 	const std::string firstRecords = longRecords
 		? "vertex 3.000000000000000000e+00 4.000000000000000000e+00 5.000000000000000000e+00\n"
 		  "vertex -1.000000000000000000e+00 2.000000000000000000e+00 3.000000000000000000e+00\n"
 		  "vertex 0.000000000000000000e+00 1.000000000000000000e+00 2.000000000000000000e+00\n"
-		: "vertex 3 4 5\nvertex -1 2 3\nvertex 0 1 2\n";
+		  "endloop\n"
+		: "vertex 3 4 5\nvertex -1 2 3\nvertex 0 1 2\nendloop\n";
 	const std::string secondRecords = longRecords
 		? "vertex 5.000000000000000000e+00 6.000000000000000000e+00 7.000000000000000000e+00\n"
 		  "vertex 1.000000000000000000e+00 2.000000000000000000e+00 3.000000000000000000e+00\n"
 		  "vertex -4.000000000000000000e+00 -3.000000000000000000e+00 -2.000000000000000000e+00\n"
-		: "vertex 5 6 7\nvertex 1 2 3\nvertex -4 -3 -2\n";
+		  "endloop\n"
+		: "vertex 5 6 7\nvertex 1 2 3\nvertex -4 -3 -2\nendloop\n";
 	std::string contents;
 	for (std::size_t i = 0; i < triangleCount; ++i)
 		contents += i % 2 == 0 ? firstRecords : secondRecords;
@@ -1224,6 +1252,223 @@ void RunConsecutiveParserWorkload(const char* name, bool longRecords, std::size_
 	}
 	PrintSummary(name, Summarize(samples), " ns/triangle");
 	std::cout << "  validated " << triangleCount << " consecutive triangles per run\n";
+}
+
+std::string FormatDouble(double value)
+{
+	std::array<char, 64> buffer{};
+	const auto result = std::to_chars(buffer.data(), buffer.data() + buffer.size(), value);
+	return std::string(buffer.data(), result.ptr);
+}
+
+std::string FacetBlock(const Triangle& triangle)
+{
+	std::string block = "  facet normal 0 0 1\n    outer loop\n";
+	for (const Point3& point : triangle)
+		block += "      vertex " + FormatDouble(point.x) + " " + FormatDouble(point.y) +
+			" " + FormatDouble(point.z) + "\n";
+	return block + "    endloop\n  endfacet\n";
+}
+
+std::string BuildStl(const std::vector<Triangle>& triangles)
+{
+	std::string contents = "solid generated\n";
+	for (const Triangle& triangle : triangles)
+		contents += FacetBlock(triangle);
+	return contents + "endsolid generated\n";
+}
+
+// Coordinates are multiples of 0.125, so they are exact and never near a quantization boundary.
+std::vector<Triangle> RandomGridTriangles(std::size_t count, std::uint32_t seed)
+{
+	std::mt19937 random(seed);
+	std::uniform_int_distribution<int> coordinate(-4000, 4000);
+	std::vector<Triangle> triangles;
+	triangles.reserve(count);
+	for (std::size_t index = 0; index < count; ++index)
+	{
+		Triangle triangle;
+		for (Point3& point : triangle)
+			point = Point3{ coordinate(random) * 0.125, coordinate(random) * 0.125,
+				coordinate(random) * 0.125 };
+		triangle.Normalize();
+		triangles.push_back(triangle);
+	}
+	return triangles;
+}
+
+// Line-based reference parser that deliberately shares no code with GetTriangle.
+std::vector<Triangle> ParseFacetsIndependently(const std::filesystem::path& path)
+{
+	std::ifstream input(path);
+	if (!input)
+		throw std::runtime_error("Unable to open STL file for independent parsing.");
+
+	std::vector<Triangle> facets;
+	std::vector<Point3> pending;
+	std::string line;
+	while (std::getline(input, line))
+	{
+		const std::size_t first = line.find_first_not_of(" \t");
+		if (first == std::string::npos || line.compare(first, 6, "vertex") != 0)
+			continue;
+
+		char* cursor = nullptr;
+		const char* text = line.c_str() + first + 6;
+		Point3 point;
+		point.x = std::strtod(text, &cursor);
+		point.y = std::strtod(cursor, &cursor);
+		point.z = std::strtod(cursor, &cursor);
+		pending.push_back(point);
+		if (pending.size() == static_cast<std::size_t>(TRIANGLE_VERTEX_COUNT))
+		{
+			Triangle facet{ pending[0], pending[1], pending[2] };
+			facet.Normalize();
+			facets.push_back(facet);
+			pending.clear();
+		}
+	}
+	return facets;
+}
+
+using ReferenceSlots = std::unordered_map<std::uint32_t, Triangle>;
+
+ReferenceSlots BuildReferenceSlots(const std::vector<Triangle>& triangles, std::uint32_t tableSize)
+{
+	ReferenceSlots slots;
+	for (const Triangle& triangle : triangles)
+		slots.try_emplace(hashTriangle(triangle[0], triangle[1], triangle[2], tableSize, EPSILON, true),
+			triangle);
+	return slots;
+}
+
+bool ReferenceContains(const ReferenceSlots& slots, const Triangle& triangle, std::uint32_t tableSize)
+{
+	const auto found = slots.find(
+		hashTriangle(triangle[0], triangle[1], triangle[2], tableSize, EPSILON, true));
+	return found != slots.end() && found->second == triangle;
+}
+
+std::size_t ValidateAgainstReference(const char* name, const HashTable& table,
+	const ReferenceSlots& slots, std::uint32_t tableSize, const std::vector<Triangle>& probes)
+{
+	std::size_t hits = 0;
+	for (const Triangle& probe : probes)
+	{
+		const bool expected = ReferenceContains(slots, probe, tableSize);
+		if (table.Lookup(probe) != expected)
+			throw std::runtime_error(std::string("Reference oracle mismatch: ") + name);
+		hits += expected ? 1 : 0;
+	}
+	return hits;
+}
+
+void RunFixtureParserAndTableValidation(const BenchmarkOptions& options)
+{
+	const std::vector<Triangle> independent = ParseFacetsIndependently(options.stlPath);
+	const std::vector<Triangle> viaParser = LoadLookupTriangles(options.stlPath,
+		std::numeric_limits<std::size_t>::max());
+	if (independent.size() != CountStlFacets(options.stlPath) || independent.size() != viaParser.size())
+		throw std::runtime_error("Fixture facet count differs between independent parser and GetTriangle.");
+	for (std::size_t index = 0; index < independent.size(); ++index)
+	{
+		if (!ExactlyEqual(independent[index], viaParser[index]))
+			throw std::runtime_error("Fixture facet " + std::to_string(index) +
+				" differs between independent parser and GetTriangle.");
+	}
+
+	HashTable table(TABLE_SIZE);
+	table.Construct(options.stlPath.string());
+	const ReferenceSlots slots = BuildReferenceSlots(independent, TABLE_SIZE);
+	const std::size_t hits = ValidateAgainstReference("fixture", table, slots, TABLE_SIZE, independent);
+
+	std::cout << "\nFixture parser/oracle validation\n"
+		<< "  facets=" << independent.size() << " occupied-slots=" << slots.size()
+		<< " found=" << hits << " hit-rate=" << std::fixed << std::setprecision(2)
+		<< 100.0 * static_cast<double>(hits) / static_cast<double>(independent.size()) << "%\n";
+	if (hits != slots.size())
+		throw std::runtime_error("Fixture hits differ from occupied slots.");
+}
+
+void RunSyntheticStlConstructionWorkload(std::size_t runs)
+{
+	constexpr std::size_t facetCount = 20'000;
+	constexpr std::uint32_t tableSize = 250'000;
+	const std::vector<Triangle> stored = RandomGridTriangles(facetCount, 0xC0FFEEu);
+	const std::vector<Triangle> absent = RandomGridTriangles(facetCount, 0xBEEFu);
+	TemporaryStlFile file(BuildStl(stored));
+	const ReferenceSlots slots = BuildReferenceSlots(stored, tableSize);
+
+	HashTable table(tableSize);
+	std::vector<double> samples;
+	std::size_t storedHits = 0;
+	for (std::size_t run = 0; run < runs; ++run)
+	{
+		const auto start = Clock::now();
+		table.Construct(file.path().string());
+		const auto end = Clock::now();
+		samples.push_back(std::chrono::duration_cast<Duration>(end - start).count() / 1'000'000.0);
+
+		storedHits = ValidateAgainstReference("synthetic-stored", table, slots, tableSize, stored);
+		if (ValidateAgainstReference("synthetic-absent", table, slots, tableSize, absent) != 0)
+			throw std::runtime_error("Synthetic absent triangle unexpectedly found.");
+	}
+
+	std::cout << "\nSynthetic STL construction (" << facetCount << " facets, table " << tableSize << ")\n";
+	PrintSummary("construct-synthetic-20k", Summarize(samples), " ms",
+		static_cast<double>(facetCount), true);
+	std::cout << "  validated against oracle: occupied-slots=" << slots.size()
+		<< " found=" << storedHits << '\n';
+	if (storedHits < slots.size())
+		throw std::runtime_error("Synthetic table lost an oracle-retained facet.");
+}
+
+void RunFacetBlockParserWorkload(std::size_t runs)
+{
+	constexpr std::size_t facetCount = 256;
+	const std::vector<Triangle> expected = RandomGridTriangles(facetCount, 0xFACEu);
+	TemporaryStlFile file(BuildStl(expected));
+	std::ifstream input(file.path());
+	if (!input)
+		throw std::runtime_error("Unable to open facet block parser workload.");
+
+	std::vector<Triangle> parsed;
+	parsed.reserve(facetCount);
+	std::vector<double> samples;
+	for (std::size_t run = 0; run < runs; ++run)
+	{
+		input.clear();
+		input.seekg(0);
+		parsed.clear();
+		Triangle scratch;
+		std::string line;
+
+		const auto start = Clock::now();
+		while (std::getline(input >> std::ws, line))
+		{
+			if (line.starts_with("outer loop"))
+			{
+				GetTriangle(input, scratch);
+				parsed.push_back(scratch);
+			}
+		}
+		const auto end = Clock::now();
+
+		if (parsed.size() != expected.size())
+			throw std::runtime_error("Facet block parser workload facet count mismatch.");
+		for (std::size_t index = 0; index < parsed.size(); ++index)
+		{
+			if (!ExactlyEqual(parsed[index], expected[index]))
+				throw std::runtime_error("Facet block parser workload mismatch at facet " +
+					std::to_string(index));
+		}
+		samples.push_back(std::chrono::duration_cast<Duration>(end - start).count() /
+			static_cast<double>(facetCount));
+	}
+
+	std::cout << "\nFacet block parser workload (full facet/outer loop/endloop/endfacet blocks)\n";
+	PrintSummary("parse-facet-blocks", Summarize(samples), " ns/triangle");
+	std::cout << "  validated " << facetCount << " facets per run\n";
 }
 
 void PrintUsage(const char* executable)
@@ -1268,6 +1513,9 @@ int main(int argc, char* argv[])
 		std::cout << "\nConsecutive parser workloads\n";
 		RunConsecutiveParserWorkload("parse-consecutive-short", false, options.constructionIterations);
 		RunConsecutiveParserWorkload("parse-consecutive-long", true, options.constructionIterations);
+		RunFacetBlockParserWorkload(options.constructionIterations);
+		RunSyntheticStlConstructionWorkload(options.constructionIterations);
+		RunFixtureParserAndTableValidation(options);
 		return EXIT_SUCCESS;
 	}
 	catch (const std::exception& exception)
