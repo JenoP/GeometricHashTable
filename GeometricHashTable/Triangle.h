@@ -87,10 +87,12 @@ namespace Geometry
 		while (std::getline(stlFile >> std::ws, stlLine) &&
 			stlLine.starts_with(VERTEX_STR))
 		{
+			auto& vertex = triangle[index];
+
 			result.ptr = stlLine.data() + VERTEX_LEN;
 			end = stlLine.data() + stlLine.size();
 
-			for (auto* point : { &triangle[index].x, &triangle[index].y, &triangle[index].z})
+			for (auto* point : { &vertex.x, &vertex.y, &vertex.z})
 			{
 				result = std::from_chars(result.ptr + WHITESPACE_LEN,
 					end, *point);
