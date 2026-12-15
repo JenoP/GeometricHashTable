@@ -1,4 +1,6 @@
+#include <algorithm>
 #include <array>
+#include <charconv>
 #include <chrono>
 #include <cmath>
 #include <cstdint>
@@ -107,7 +109,8 @@ Triangle BuildTriangle(double x1, double y1, double z1,
 					   double x2, double y2, double z2,
 					   double x3, double y3, double z3) {
 	Triangle triangle{ Point3{ x1, y1, z1 }, Point3{ x2, y2, z2 }, Point3{ x3, y3, z3 } };
-	return triangle.Normalized();
+	triangle.Normalize();
+	return triangle;
 }
 
 Triangle ReadTriangle(const std::string& contents) {
@@ -319,7 +322,7 @@ TEST(Point3Tests, OrderingTreatsCoordinatesInSameQuantizedCellAsTies) {
 
 TEST(TriangleTests, ExplicitNormalizationSortsVerticesAndDefaultIsOrigin) {
 	Triangle normalized{ Point3{ 3.0, 3.0, 3.0 }, Point3{ 1.0, 1.0, 1.0 }, Point3{ 2.0, 2.0, 2.0 } };
-	normalized.Normalized();
+	normalized.Normalize();
 	const Point3 first{ 1.0, 1.0, 1.0 };
 	const Point3 second{ 2.0, 2.0, 2.0 };
 	const Point3 third{ 3.0, 3.0, 3.0 };
@@ -338,14 +341,14 @@ TEST(TriangleParsingTests, ParsesSignedAndScientificCoordinatesFromVertexRecords
 		"vertex -1.25e-2 2.5e+1 3.75e0\n"
 		"vertex -1.000000e+00 -2.500000e-01 3.750000e+00\n");
 
-	EXPECT_DOUBLE_EQ(triangle[0].x, 1.25);
-	EXPECT_DOUBLE_EQ(triangle[0].y, -2.5);
+	EXPECT_DOUBLE_EQ(triangle[0].x, -1.0);
+	EXPECT_DOUBLE_EQ(triangle[0].y, -0.25);
 	EXPECT_DOUBLE_EQ(triangle[0].z, 3.75);
 	EXPECT_DOUBLE_EQ(triangle[1].x, -0.0125);
 	EXPECT_DOUBLE_EQ(triangle[1].y, 25.0);
 	EXPECT_DOUBLE_EQ(triangle[1].z, 3.75);
-	EXPECT_DOUBLE_EQ(triangle[2].x, -1.0);
-	EXPECT_DOUBLE_EQ(triangle[2].y, -0.25);
+	EXPECT_DOUBLE_EQ(triangle[2].x, 1.25);
+	EXPECT_DOUBLE_EQ(triangle[2].y, -2.5);
 	EXPECT_DOUBLE_EQ(triangle[2].z, 3.75);
 }
 
@@ -357,8 +360,8 @@ TEST(TriangleParsingTests, NonVertexRecordLeavesVertexSlotUnchanged) {
 		"endfacet\n"
 		"vertex 7 8 9\n");
 
-	EXPECT_EQ(triangle[0].x, 1.0);
-	EXPECT_EQ(triangle[1].x, 0.0);
+	EXPECT_EQ(triangle[0].x, 0.0);
+	EXPECT_EQ(triangle[1].x, 1.0);
 	EXPECT_EQ(triangle[2].x, 4.0);
 }
 
@@ -462,7 +465,8 @@ TEST(HashTableTests, LookupRequiresCanonicalVertexOrder) {
 	const Triangle unnormalized{ Point3{ 1, 0, 0 }, Point3{ 0, 1, 0 }, Point3{ 0, 0, 0 } };
 	EXPECT_FALSE(table.Lookup(unnormalized));
 	Triangle normalized = unnormalized;
-	EXPECT_TRUE(table.Lookup(normalized.Normalized()));
+	normalized.Normalize();
+	EXPECT_TRUE(table.Lookup(normalized));
 }
 
 TEST(HashTableTests, LookupHonorsToleranceAndQuantization) {
@@ -621,7 +625,7 @@ TEST(HashTableTests, CollisionsRetainOnlyPrimarySlot) {
 	EXPECT_TRUE(table.Lookup(BuildTriangle(0, 0, 0, 1, 0, 0, 0, 1, 0)));
 }
 
-TEST(HashTableTests, MalformedAndIncompleteFacetRecordsAreIgnored) {
+TEST(HashTableTests, MalformedAndIncompleteFacetsDoNotMatchIntendedTriangle) {
 	TemporaryStlFile malformed(
 		"solid malformed\n  outer loop\n   vertex 0 0 0\n   vertex 1 0 0\n   not-a-vertex 0 1 0\n  endloop\nendsolid malformed\n");
 	HashTable malformedTable(1'000'000);
@@ -633,6 +637,19 @@ TEST(HashTableTests, MalformedAndIncompleteFacetRecordsAreIgnored) {
 	HashTable incompleteTable(1'000'000);
 	EXPECT_NO_THROW(incompleteTable.Construct(incomplete.path().string()));
 	EXPECT_FALSE(incompleteTable.Lookup(BuildTriangle(0, 0, 0, 1, 0, 0, 0, 1, 0)));
+}
+
+TEST(HashTableTests, IncompleteFacetDoesNotInsertTriangleUsingPreviousVertices) {
+	TemporaryStlFile file(
+		"solid incomplete\n"
+		" outer loop\n  vertex 1 0 0\n  vertex 2 0 0\n  vertex 3 0 0\n endloop\n"
+		" outer loop\n  vertex 10 0 0\n  vertex 20 0 0\n endloop\n"
+		"endsolid incomplete\n");
+	HashTable table(65'536);
+	table.Construct(file.path().string());
+
+	EXPECT_TRUE(table.Lookup(BuildTriangle(1, 0, 0, 2, 0, 0, 3, 0, 0)));
+	EXPECT_FALSE(table.Lookup(BuildTriangle(3, 0, 0, 10, 0, 0, 20, 0, 0)));
 }
 
 TEST(HashTableTests, FollowingValidFacetRemainsLookupableAfterIncompleteFacet) {
@@ -847,7 +864,7 @@ TEST(Point3Tests, OrderingUsesXThenYThenZ) {
 
 TEST(TriangleTests, AllSixPermutationsNormalizeToSameTriangle) {
 	Triangle triangle{ Point3{ 1, 2, 3 }, Point3{ 4, 5, 6 }, Point3{ 7, 8, 9 } };
-	triangle.Normalized();
+	triangle.Normalize();
 	const std::array<Triangle, 6> permutations = {{
 		{ Point3{ 1, 2, 3 }, Point3{ 4, 5, 6 }, Point3{ 7, 8, 9 } },
 		{ Point3{ 1, 2, 3 }, Point3{ 7, 8, 9 }, Point3{ 4, 5, 6 } },
@@ -857,7 +874,7 @@ TEST(TriangleTests, AllSixPermutationsNormalizeToSameTriangle) {
 		{ Point3{ 7, 8, 9 }, Point3{ 4, 5, 6 }, Point3{ 1, 2, 3 } }
 	}};
 	for (Triangle permutation : permutations) {
-		permutation.Normalized();
+		permutation.Normalize();
 		EXPECT_EQ(triangle, permutation);
 	}
 }
@@ -870,7 +887,7 @@ TEST(TriangleTests, DefaultTriangleDiffersFromNonOriginTriangle) {
 
 TEST(TriangleTests, NormalizationPreservesDuplicateVertices) {
 	Triangle triangle{ Point3{ 2, 0, 0 }, Point3{ 1, 0, 0 }, Point3{ 1, 0, 0 } };
-	triangle.Normalized();
+	triangle.Normalize();
 	const Point3 repeated{ 1, 0, 0 };
 	const Point3 distinct{ 2, 0, 0 };
 	EXPECT_EQ(triangle[0], repeated);
@@ -1058,9 +1075,16 @@ TEST(TriangleParsingTests, ParsesVerySmallFiniteCoordinates) {
 		"vertex 4e-300 -5e-300 6e-300\n"
 		"vertex 7e-300 -8e-300 9e-300\n");
 
-	EXPECT_DOUBLE_EQ(triangle[0].x, 1e-300);
-	EXPECT_DOUBLE_EQ(triangle[0].y, -2e-300);
-	EXPECT_DOUBLE_EQ(triangle[0].z, 3e-300);
+	std::array<Point3, 3> points{ triangle[0], triangle[1], triangle[2] };
+	std::sort(points.begin(), points.end(), [](const Point3& a, const Point3& b) {
+		return a.x < b.x;
+	});
+	for (std::size_t i = 0; i < points.size(); ++i) {
+		const double scale = static_cast<double>(i * 3);
+		EXPECT_DOUBLE_EQ(points[i].x, (scale + 1.0) * 1e-300);
+		EXPECT_DOUBLE_EQ(points[i].y, -(scale + 2.0) * 1e-300);
+		EXPECT_DOUBLE_EQ(points[i].z, (scale + 3.0) * 1e-300);
+	}
 }
 
 TEST(TriangleParsingTests, MissingCoordinatesThrowSystemError) {
@@ -1272,18 +1296,17 @@ TEST(Point3Tests, NanCoordinatesAreNotEqualOrOrdered) {
 	EXPECT_FALSE(finite < nanX);
 }
 
-TEST(TriangleTests, GetNormalizedTriangleProducesDeterministicLexicographicVertices) {
+TEST(TriangleTests, NormalizeProducesDeterministicLexicographicVertices) {
 	Triangle triangle;
 	triangle[0] = Point3{ 3.0, -1.0, 2.0 };
 	triangle[1] = Point3{ -1.0, 4.0, 5.0 };
 	triangle[2] = Point3{ -1.0, 2.0, 9.0 };
 
-	Triangle& normalized = triangle.Normalized();
+	triangle.Normalize();
 
-	EXPECT_EQ(&normalized, &triangle);
-	EXPECT_EQ(normalized[0], (Point3{ -1.0, 2.0, 9.0 }));
-	EXPECT_EQ(normalized[1], (Point3{ -1.0, 4.0, 5.0 }));
-	EXPECT_EQ(normalized[2], (Point3{ 3.0, -1.0, 2.0 }));
+	EXPECT_EQ(triangle[0], (Point3{ -1.0, 2.0, 9.0 }));
+	EXPECT_EQ(triangle[1], (Point3{ -1.0, 4.0, 5.0 }));
+	EXPECT_EQ(triangle[2], (Point3{ 3.0, -1.0, 2.0 }));
 }
 
 TEST(TriangleParsingTests, IgnoresTrailingTextAfterTheThirdCoordinate) {
@@ -1409,6 +1432,78 @@ TEST(HashTableTests, NearAndOutsideToleranceRemainDistinctAcrossAllAxes) {
 		10.0, 21.0, 30.0);
 	EXPECT_TRUE(table.Lookup(inside));
 	EXPECT_FALSE(table.Lookup(outside));
+}
+
+TEST(ParseResultTests, SuccessfulConversionPreservesPointerAndErrorCode) {
+	const std::string input = "12.5suffix";
+	double value = 0.0;
+	const std::from_chars_result conversion = std::from_chars(input.data(), input.data() + input.size(), value);
+	const ParseResult result(conversion);
+
+	EXPECT_DOUBLE_EQ(value, 12.5);
+	EXPECT_EQ(result.ptr, input.data() + 4);
+	EXPECT_EQ(result.ec, std::errc{});
+}
+
+TEST(ParseResultTests, ConversionFailuresPreserveTheirErrorCodes) {
+	for (const std::string input : { std::string("invalid"), std::string("1e9999") }) {
+		double value = 0.0;
+		const std::from_chars_result conversion = std::from_chars(input.data(), input.data() + input.size(), value);
+		ASSERT_NE(conversion.ec, std::errc{});
+		try {
+			const ParseResult result(conversion);
+			FAIL() << "Expected system_error for " << input;
+		}
+		catch (const std::system_error& error) {
+			EXPECT_EQ(error.code(), std::make_error_code(conversion.ec));
+		}
+	}
+}
+
+TEST(TriangleTests, NormalizeIsIdempotentAndDoesNotDiscardCoordinates) {
+	Triangle triangle{ Point3{ 4, 5, 6 }, Point3{ -1, 2, 3 }, Point3{ 0, -2, 8 } };
+	triangle.Normalize();
+	const Triangle expected{ Point3{ -1, 2, 3 }, Point3{ 0, -2, 8 }, Point3{ 4, 5, 6 } };
+	EXPECT_EQ(triangle, expected);
+	triangle.Normalize();
+	EXPECT_EQ(triangle, expected);
+}
+
+TEST(TriangleParsingTests, LongVertexLinesUseEachLinesOwnBounds) {
+	const Triangle triangle = ReadTriangle(
+		"vertex 3.0000000000000000 4.0000000000000000 5.0000000000000000\n"
+		"vertex -1.2500000000000000 -2.5000000000000000 -3.7500000000000000\n"
+		"vertex 0.1250000000000000 0.2500000000000000 0.5000000000000000\n");
+
+	EXPECT_DOUBLE_EQ(triangle[0].x, -1.25);
+	EXPECT_DOUBLE_EQ(triangle[0].y, -2.5);
+	EXPECT_DOUBLE_EQ(triangle[0].z, -3.75);
+	EXPECT_DOUBLE_EQ(triangle[1].x, 0.125);
+	EXPECT_DOUBLE_EQ(triangle[1].y, 0.25);
+	EXPECT_DOUBLE_EQ(triangle[1].z, 0.5);
+	EXPECT_DOUBLE_EQ(triangle[2].x, 3.0);
+	EXPECT_DOUBLE_EQ(triangle[2].y, 4.0);
+	EXPECT_DOUBLE_EQ(triangle[2].z, 5.0);
+}
+
+TEST(TriangleParsingTests, ConsecutiveTrianglesDoNotConsumeEachOthersVertices) {
+	TemporaryStlFile file(
+		"vertex 2 0 0\nvertex 0 0 0\nvertex 1 0 0\n"
+		"vertex 5 0 0\nvertex 3 0 0\nvertex 4 0 0\n");
+	std::ifstream stream(file.path());
+	ASSERT_TRUE(stream.is_open());
+	Triangle first;
+	Triangle second;
+	GetTriangle(stream, first);
+	GetTriangle(stream, second);
+
+	EXPECT_EQ(first, BuildTriangle(0, 0, 0, 1, 0, 0, 2, 0, 0));
+	EXPECT_EQ(second, BuildTriangle(3, 0, 0, 4, 0, 0, 5, 0, 0));
+}
+
+TEST(TriangleParsingTests, LastVertexMayEndAtEndOfFile) {
+	const Triangle triangle = ReadTriangle("vertex 2 0 0\nvertex 0 0 0\nvertex 1 0 0");
+	EXPECT_EQ(triangle, BuildTriangle(0, 0, 0, 1, 0, 0, 2, 0, 0));
 }
 
 TEST(HashTests, StructuredPointAndTriangleInputsDistributeAcrossBuckets) {

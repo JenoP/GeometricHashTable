@@ -62,7 +62,8 @@ static inline Triangle GetTriangle(const std::string& triangleStr)
 		}
 	}
 
-	return triangle.Normalized();
+	triangle.Normalize();
+	return triangle;
 }
 
 template<typename Duration, typename Start, typename Stop>

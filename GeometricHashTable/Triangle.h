@@ -70,11 +70,9 @@ namespace Geometry
 
 	struct Triangle : public std::array<Point3, TRIANGLE_VERTEX_COUNT>
 	{
-		Triangle& Normalized()
+		void Normalize()
 		{
 			std::sort(begin(), end());
-
-			return *this;
 		}
 	};
 
@@ -98,5 +96,7 @@ namespace Geometry
 				}
 			}
 		}
+
+		triangle.Normalize();
 	}
 }

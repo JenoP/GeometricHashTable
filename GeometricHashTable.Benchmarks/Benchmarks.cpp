@@ -153,7 +153,8 @@ Triangle BuildTriangle(double x1, double y1, double z1,
 		Point3{ x1, y1, z1 },
 		Point3{ x2, y2, z2 },
 		Point3{ x3, y3, z3 } };
-	return triangle.Normalized();
+	triangle.Normalize();
+	return triangle;
 }
 
 std::vector<Triangle> LoadLookupTriangles(const std::filesystem::path& stlPath,
@@ -441,7 +442,8 @@ std::vector<Triangle> LoadLookupTriangles(const std::filesystem::path& stlPath,
 		{
 			Triangle triangle;
 			GetTriangle(input, triangle);
-			triangles.push_back(triangle.Normalized());
+			triangle.Normalize();
+			triangles.push_back(triangle);
 		}
 	}
 
@@ -882,14 +884,16 @@ void RunHashBenchmarks(std::size_t iterations)
 	std::ifstream parserInput(parserStl.path());
 	Triangle parsedTriangle;
 	GetTriangle(parserInput, parsedTriangle);
-	if (parsedTriangle[0].x != 1.25 || parsedTriangle[0].y != -2.5 ||
-		parsedTriangle[0].z != 3.75 || parsedTriangle[1].x != -0.0125 ||
-		parsedTriangle[1].y != 25.0 || parsedTriangle[1].z != 3.75 ||
-		parsedTriangle[2].x != -1.0 || parsedTriangle[2].y != -0.25 ||
-		parsedTriangle[2].z != 3.75)
+	const auto hasExpectedParsedTriangle = [](const Triangle& triangle)
 	{
+		return triangle[0].x == -1.0 && triangle[0].y == -0.25 &&
+			triangle[0].z == 3.75 && triangle[1].x == -0.0125 &&
+			triangle[1].y == 25.0 && triangle[1].z == 3.75 &&
+			triangle[2].x == 1.25 && triangle[2].y == -2.5 &&
+			triangle[2].z == 3.75;
+	};
+	if (!hasExpectedParsedTriangle(parsedTriangle))
 		throw std::runtime_error("GetTriangle benchmark validation failed.");
-	}
 
 	std::uint64_t parserChecksum = 0;
 	Triangle measuredTriangle;
@@ -905,11 +909,7 @@ void RunHashBenchmarks(std::size_t iterations)
 	const std::uint64_t expectedParserChecksum =
 		static_cast<std::uint64_t>(hashPoint(parsedTriangle[0], EPSILON)) * iterations;
 	if (parserChecksum != expectedParserChecksum ||
-		measuredTriangle[0].x != 1.25 || measuredTriangle[0].y != -2.5 ||
-		measuredTriangle[0].z != 3.75 || measuredTriangle[1].x != -0.0125 ||
-		measuredTriangle[1].y != 25.0 || measuredTriangle[1].z != 3.75 ||
-		measuredTriangle[2].x != -1.0 || measuredTriangle[2].y != -0.25 ||
-		measuredTriangle[2].z != 3.75)
+		!hasExpectedParsedTriangle(measuredTriangle))
 	{
 		throw std::runtime_error("GetTriangle benchmark result mismatch.");
 	}
@@ -1100,7 +1100,7 @@ void RunToleranceAndNormalizationBenchmarks(std::size_t iterations)
 			Point3{ -1.0, static_cast<double>(index % 11), 8.0 },
 			Point3{ 2.0, -3.0, static_cast<double>(index % 19) }
 		};
-		triangle.Normalized();
+		triangle.Normalize();
 		normalizationChecksum += mix64(static_cast<std::uint64_t>(triangle[0].x)
 			^ static_cast<std::uint64_t>(triangle[2].z));
 	}
@@ -1115,6 +1115,112 @@ void RunToleranceAndNormalizationBenchmarks(std::size_t iterations)
 		<< " throughput=" << std::setprecision(2)
 		<< 1'000'000'000.0 / normalizationNs << " triangles/sec"
 		<< " checksum=" << normalizationChecksum << '\n';
+}
+
+bool ExactlyEqual(const Triangle& left, const Triangle& right)
+{
+	for (std::size_t index = 0; index < left.size(); ++index)
+	{
+		if (left[index].x != right[index].x || left[index].y != right[index].y ||
+			left[index].z != right[index].z)
+			return false;
+	}
+	return true;
+}
+
+void RunInPlaceNormalizationWorkload(std::size_t iterations)
+{
+	const Point3 a{ 1.0, 3.0, 5.0 };
+	const Point3 b{ 2.0, 2.0, 4.0 };
+	const Point3 c{ 3.0, 1.0, 6.0 };
+	const Point3 tiedX{ 1.0 + EPSILON * 0.25, 2.0, 0.0 };
+	const std::array<Triangle, 8> inputs{{
+		Triangle{ a, b, c }, Triangle{ a, c, b }, Triangle{ b, a, c },
+		Triangle{ b, c, a }, Triangle{ c, a, b }, Triangle{ c, b, a },
+		Triangle{ c, a, a }, Triangle{ a, tiedX, c }
+	}};
+	const std::array<Triangle, 3> expected{{
+		Triangle{ a, b, c }, Triangle{ a, a, c }, Triangle{ tiedX, a, c }
+	}};
+	std::array<Triangle, 1024> results;
+	Duration elapsed{};
+
+	for (std::size_t offset = 0; offset < iterations;)
+	{
+		const std::size_t count = std::min(results.size(), iterations - offset);
+		for (std::size_t i = 0; i < count; ++i)
+			results[i] = inputs[(offset + i) % inputs.size()];
+
+		const auto start = Clock::now();
+		for (std::size_t i = 0; i < count; ++i)
+			results[i].Normalize();
+		elapsed += Clock::now() - start;
+
+		for (std::size_t i = 0; i < count; ++i)
+		{
+			const std::size_t input = (offset + i) % inputs.size();
+			const std::size_t expectedIndex = input < 6 ? 0 : input - 5;
+			if (!ExactlyEqual(results[i], expected[expectedIndex]))
+				throw std::runtime_error("In-place normalization workload result mismatch at input " +
+					std::to_string(input));
+		}
+		offset += count;
+	}
+
+	std::cout << "\nIn-place normalization workload (six permutations, repeated vertex, tolerance tie)\n";
+	std::cout << "normalize-in-place-batch time=" << std::fixed << std::setprecision(3)
+		<< elapsed.count() / static_cast<double>(iterations) << " ns/op validated="
+		<< iterations << '\n';
+}
+
+void RunConsecutiveParserWorkload(const char* name, bool longRecords, std::size_t runs)
+{
+	constexpr std::size_t triangleCount = 128;
+	const Triangle first{ Point3{ -1.0, 2.0, 3.0 }, Point3{ 0.0, 1.0, 2.0 },
+		Point3{ 3.0, 4.0, 5.0 } };
+	const Triangle second{ Point3{ -4.0, -3.0, -2.0 }, Point3{ 1.0, 2.0, 3.0 },
+		Point3{ 5.0, 6.0, 7.0 } };
+	const std::string firstRecords = longRecords
+		? "vertex 3.000000000000000000e+00 4.000000000000000000e+00 5.000000000000000000e+00\n"
+		  "vertex -1.000000000000000000e+00 2.000000000000000000e+00 3.000000000000000000e+00\n"
+		  "vertex 0.000000000000000000e+00 1.000000000000000000e+00 2.000000000000000000e+00\n"
+		: "vertex 3 4 5\nvertex -1 2 3\nvertex 0 1 2\n";
+	const std::string secondRecords = longRecords
+		? "vertex 5.000000000000000000e+00 6.000000000000000000e+00 7.000000000000000000e+00\n"
+		  "vertex 1.000000000000000000e+00 2.000000000000000000e+00 3.000000000000000000e+00\n"
+		  "vertex -4.000000000000000000e+00 -3.000000000000000000e+00 -2.000000000000000000e+00\n"
+		: "vertex 5 6 7\nvertex 1 2 3\nvertex -4 -3 -2\n";
+	std::string contents;
+	for (std::size_t i = 0; i < triangleCount; ++i)
+		contents += i % 2 == 0 ? firstRecords : secondRecords;
+	TemporaryStlFile file(contents);
+	std::ifstream input(file.path());
+	if (!input)
+		throw std::runtime_error(std::string("Unable to open parser workload: ") + name);
+
+	std::vector<Triangle> results(triangleCount);
+	std::vector<double> samples;
+	for (std::size_t run = 0; run < runs; ++run)
+	{
+		input.clear();
+		input.seekg(0);
+		if (!input)
+			throw std::runtime_error(std::string("Unable to rewind parser workload: ") + name);
+		const auto start = Clock::now();
+		for (Triangle& triangle : results)
+			GetTriangle(input, triangle);
+		const auto end = Clock::now();
+		for (std::size_t i = 0; i < results.size(); ++i)
+		{
+			if (!ExactlyEqual(results[i], i % 2 == 0 ? first : second))
+				throw std::runtime_error(std::string("Parser workload result mismatch: ") + name +
+					" triangle " + std::to_string(i));
+		}
+		samples.push_back(std::chrono::duration_cast<Duration>(end - start).count() /
+			static_cast<double>(triangleCount));
+	}
+	PrintSummary(name, Summarize(samples), " ns/triangle");
+	std::cout << "  validated " << triangleCount << " consecutive triangles per run\n";
 }
 
 void PrintUsage(const char* executable)
@@ -1155,6 +1261,10 @@ int main(int argc, char* argv[])
 		RunHashDistributionBenchmark(options.lookupIterations);
 		RunTriangleHashDistributionBenchmark(options.lookupIterations);
 		RunToleranceAndNormalizationBenchmarks(options.lookupIterations);
+		RunInPlaceNormalizationWorkload(options.lookupIterations);
+		std::cout << "\nConsecutive parser workloads\n";
+		RunConsecutiveParserWorkload("parse-consecutive-short", false, options.constructionIterations);
+		RunConsecutiveParserWorkload("parse-consecutive-long", true, options.constructionIterations);
 		return EXIT_SUCCESS;
 	}
 	catch (const std::exception& exception)
