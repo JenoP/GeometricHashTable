@@ -16,19 +16,19 @@ HashTable::HashTable(const uint32_t maxEntries)
 
 void HashTable::Construct(const std::string& stlFileStr)
 {
-	std::ifstream stlFileStream;
-	_Initialize(stlFileStr, stlFileStream);
+	std::ifstream stlFile;
+	_Initialize(stlFileStr, stlFile);
 
-	_ConstructTriangle(stlFileStream);
+	_ConstructTriangle(stlFile);
 }
 
-void HashTable::_Initialize(const std::string& stlFileStr, std::ifstream& stlFileStream)
+void HashTable::_Initialize(const std::string& stlFileStr, std::ifstream& stlFile)
 {
 	// Disable buffering to reduce memory overhead.
-	stlFileStream.rdbuf()->pubsetbuf(nullptr, 0);
+	stlFile.rdbuf()->pubsetbuf(nullptr, 0);
 
-	stlFileStream.open(stlFileStr);
-	if (!stlFileStream.is_open())
+	stlFile.open(stlFileStr);
+	if (!stlFile.is_open())
 	{
 		throw std::invalid_argument("Unable to open given STL file.");
 	}
@@ -42,16 +42,16 @@ static inline uint32_t Hash(const Triangle& triangle, const uint32_t maxEntries)
 	return hashTriangle(triangle[0], triangle[1], triangle[2], maxEntries);
 }
 
-void HashTable::_ConstructTriangle(std::ifstream& stlFileStream)
+void HashTable::_ConstructTriangle(std::ifstream& stlFile)
 {
 	std::string stlLine;
 	Triangle triangle;
 
-	while (std::getline(stlFileStream >> std::ws, stlLine))
+	while (std::getline(stlFile >> std::ws, stlLine))
 	{
 		if (stlLine.starts_with(OUTER_LOOP))
 		{
-			GetTriangle(stlFileStream, triangle);
+			GetTriangle(stlFile, triangle);
 
 			auto& slot = m_Triangles[Hash(triangle, m_maxEntries)];
 			if (!slot)

@@ -26,12 +26,12 @@ namespace Geometry
 		using Base = std::from_chars_result;
 		using Base::Base;
 
-		ParseResult(const std::from_chars_result& res)
-			: Base(res)
+		ParseResult(const std::from_chars_result& result)
+			: Base(result)
 		{
-			if (res.ec != std::errc())
+			if (result.ec != std::errc())
 			{
-				throw std::system_error(std::make_error_code(res.ec));
+				throw std::system_error(std::make_error_code(result.ec));
 			}
 		}
 	};
@@ -78,23 +78,23 @@ namespace Geometry
 		}
 	};
 
-	inline void GetTriangle(std::ifstream& stlFileStream, Triangle& triangle)
+	inline void GetTriangle(std::ifstream& stlFile, Triangle& triangle)
 	{
 		std::string stlLine;
-		ParseResult res;
+		ParseResult result;
 		char* end;
 
 		for (auto& vertex : triangle)
 		{
-			if (std::getline(stlFileStream >> std::ws, stlLine) &&
+			if (std::getline(stlFile >> std::ws, stlLine) &&
 				stlLine.starts_with(VERTEX_STR))
 			{
-				res.ptr = stlLine.data() + VERTEX_LEN;
+				result.ptr = stlLine.data() + VERTEX_LEN;
 				end = stlLine.data() + stlLine.size();
 
 				for (auto* point : { &vertex.x, &vertex.y, &vertex.z })
 				{
-					res = std::from_chars(res.ptr + WHITESPACE_LEN, end, *point);
+					result = std::from_chars(result.ptr + WHITESPACE_LEN, end, *point);
 				}
 			}
 		}

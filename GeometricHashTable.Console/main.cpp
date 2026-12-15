@@ -44,8 +44,8 @@ static inline Triangle GetTriangle(const std::string& triangleStr)
 {
 	Triangle triangle;
 
-	ParseResult res;
-	res.ptr = triangleStr.data();
+	ParseResult result;
+	result.ptr = triangleStr.data();
 
 	const auto end = triangleStr.data() + triangleStr.size();
 
@@ -53,12 +53,12 @@ static inline Triangle GetTriangle(const std::string& triangleStr)
 	{
 		for (auto* point : { &vertex.x, &vertex.y, &vertex.z })
 		{
-			while (!IsDigitOrMinus(*res.ptr))
+			while (!IsDigitOrMinus(*result.ptr))
 			{
-				res.ptr++;
+				result.ptr++;
 			}
 
-			res = std::from_chars(res.ptr, end, *point);
+			result = std::from_chars(result.ptr, end, *point);
 		}
 	}
 

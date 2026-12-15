@@ -20,9 +20,9 @@ public:
 	bool Lookup(const Geometry::Triangle& triangle) const;
 
 private:
-	void _Initialize(const std::string& stlFileStr, std::ifstream& stlFileStream);
+	void _Initialize(const std::string& stlFileStr, std::ifstream& stlFile);
 
-	void _ConstructTriangle(std::ifstream& stlFileStream);
+	void _ConstructTriangle(std::ifstream& stlFile);
 
 private:
 	const uint32_t m_maxEntries = 0;
