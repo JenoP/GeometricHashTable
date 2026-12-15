@@ -1,6 +1,7 @@
 #include <iostream>
 #include <chrono>
 #include <filesystem>
+#include <fstream>
 
 #include "Triangle.h"
 #include "HashTable.h"

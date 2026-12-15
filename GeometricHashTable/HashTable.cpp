@@ -46,16 +46,13 @@ void HashTable::_ConstructTriangle(std::ifstream& stlFileStream)
 {
 	std::string stlLine;
 	Triangle triangle;
-	unsigned index = 0;
 
 	while (std::getline(stlFileStream >> std::ws, stlLine))
 	{
-		if (stlLine.starts_with(VERTEX_STR))
+		if (stlLine.starts_with(OUTER_LOOP))
 		{
-			GetVertex(stlLine, triangle[index++ % TRIANGLE_VERTEX_COUNT]);
-		}
-		else if (stlLine.starts_with(END_LOOP_STR))
-		{
+			GetTriangle(stlFileStream, triangle);
+
 			auto& slot = m_Triangles[Hash(triangle, m_maxEntries)];
 			if (!slot)
 			{

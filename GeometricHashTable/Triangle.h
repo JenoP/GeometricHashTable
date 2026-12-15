@@ -7,11 +7,11 @@
 namespace Geometry
 {
 	static constexpr double EPSILON = 1e-6; // This value aligns with Hashing algorithm.
-	static constexpr unsigned TRIANGLE_VERTEX_COUNT = 3;
+	static constexpr auto TRIANGLE_VERTEX_COUNT = 3;
 
 	static constexpr auto VERTEX_STR = "vertex";
 	static constexpr auto VERTEX_LEN = 6; // Length of string "vertex".
-	static constexpr auto END_LOOP_STR = "endloop";
+	static constexpr auto OUTER_LOOP = "outer loop";
 	static constexpr auto WHITESPACE_LEN = 1; // Length of whitespace character.
 
 	inline bool IsAlmostEqual(const double a, const double b)
@@ -78,16 +78,25 @@ namespace Geometry
 		}
 	};
 
-	inline void GetVertex(const std::string& vertexStr, Point3& vertex)
+	inline void GetTriangle(std::ifstream& stlFileStream, Triangle& triangle)
 	{
+		std::string stlLine;
 		ParseResult res;
-		res.ptr = vertexStr.data() + VERTEX_LEN;
+		char* end;
 
-		const auto end = vertexStr.data() + vertexStr.size();
-
-		for (auto* point : { &vertex.x, &vertex.y, &vertex.z })
+		for (auto& vertex : triangle)
 		{
-			res = std::from_chars(res.ptr + WHITESPACE_LEN, end, *point);
+			if (std::getline(stlFileStream >> std::ws, stlLine) &&
+				stlLine.starts_with(VERTEX_STR))
+			{
+				res.ptr = stlLine.data() + VERTEX_LEN;
+				end = stlLine.data() + stlLine.size();
+
+				for (auto* point : { &vertex.x, &vertex.y, &vertex.z })
+				{
+					res = std::from_chars(res.ptr + WHITESPACE_LEN, end, *point);
+				}
+			}
 		}
 	}
 }
