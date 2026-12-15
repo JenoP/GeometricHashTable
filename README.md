@@ -215,17 +215,16 @@ The coverage executable compiles the shared GoogleTest source, `HashTable.cpp`, 
 
 | Layer | Current evidence | Notes |
 |---|---|---|
-| Build | x64 Debug and Release test and Debug coverage projects built | Debug linking reports missing GoogleTest PDB warnings |
-| GoogleTest | x64 Release: **101/102 passed** | The incomplete-facet regression exposes a phantom triangle made from a previous facet's vertex |
-| Debug | **37/37** selected geometry, hash and conversion tests passed | A standalone long-line parser test terminated with exit code 3 |
-| Benchmarks | x64 Release smoke run passed | Correctness checks do not make undefined parser behavior safe |
-| Coverage tests | Instrumented executable built, but collection failed | Collection terminated during the console success test; coverage thresholds were not evaluated |
+| Build | x64 Release solution and Debug coverage executable built successfully | Debug coverage linking reports two missing GoogleTest PDB warnings (LNK4099) |
+| GoogleTest | x64 Release: **101/102 passed** | `HashTableTests.IncompleteFacetRegressionDetectsStaleVertexReuse` fails because an incomplete facet reuses a previous vertex and becomes lookupable |
+| Benchmarks | x64 Release smoke run fails its correctness preflight | `lookup-incomplete-facet-no-phantom` detects the same phantom triangle |
+| Coverage tests | Instrumented executable built; run terminates with exit code 3 during parser tests | The coverage XML was emitted, but the script stopped before evaluating coverage thresholds |
 
-The coverage executable compiles the same GoogleTest source as the unit-test executable, so parser and reconstruction cases are exercised under instrumentation. The suite and benchmark harness cover lookup/hash behavior, reconstruction, negative scientific notation, and collision behavior.
+The coverage executable compiles the same GoogleTest source as the unit-test executable. Its current Debug run terminates while executing `TriangleParsingTests.IncompleteCoordinatesThrowSystemError`, before reaching later reconstruction and incomplete-facet tests; those cases are compiled into the instrumented executable but were not reached in this run. Treat the emitted XML as diagnostic only, not a passed coverage gate. The unit and benchmark sources include validation for lookup/hash behavior, reconstruction, negative scientific notation, collisions, and incomplete-facet behavior.
 
 ### Release readiness
 
-**Not ready for release.** The STL parser captures its `std::from_chars` end pointer while the line string is empty and reuses it after `getline`, producing an invalid range; a Debug parser regression terminates the process. It also consumes one line per vertex slot, leaving stale vertices in incomplete facets. The new incomplete-facet regression demonstrates a phantom triangle made from a previous facet. The console query parser scans without checking the end of its input; malformed or truncated queries can read beyond the string. `Lookup()` on an unconstructed or zero-capacity table can index an empty vector, and collisions silently discard later triangles. These issues must be resolved or explicitly constrained before release. Production code remains unchanged, and the coverage gate could not be evaluated.
+**Not ready for release.** The STL parser consumes a line for each vertex slot and retains a previous vertex when a facet is incomplete; the unit and benchmark regressions demonstrate that this can insert a phantom triangle. The instrumented Debug test executable also terminates during malformed-coordinate parsing and needs investigation before the coverage gate can pass. The console query parser scans without checking the end of its input, so malformed or truncated queries can read beyond the string. `Lookup()` on an unconstructed or zero-capacity table can index an empty vector, and direct-map collisions silently discard later triangles. Resolve or explicitly constrain these behaviors, then rerun the Release unit suite, benchmark smoke test, and coverage gate before release. No production code was changed.
 
 ## Continuous integration
 

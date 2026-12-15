@@ -555,9 +555,12 @@ void RunInterleavedRecordLookupBenchmarks(std::size_t iterations)
 	HashTable recoveryTable(4'096);
 	recoveryTable.Construct(incompleteThenValid.path().string());
 	const Triangle followingFacet = BuildTriangle(0, 0, 0, 1, 0, 0, 0, 1, 0);
+	const Triangle phantomFacet = BuildTriangle(0, 0, 0, 20, 20, 20, 21, 20, 20);
 	std::cout << "\nIncomplete-facet recovery validation (" << iterations << " iterations)\n";
 	RunLookupBenchmark("lookup-after-incomplete-facet-hit", recoveryTable,
 		followingFacet, iterations, true);
+	RunLookupBenchmark("lookup-incomplete-facet-no-phantom", recoveryTable,
+		phantomFacet, iterations, false);
 }
 
 void RunRepeatedVertexLookupBenchmarks(std::size_t iterations)

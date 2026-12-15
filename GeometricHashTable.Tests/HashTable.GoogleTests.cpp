@@ -639,7 +639,7 @@ TEST(HashTableTests, MalformedAndIncompleteFacetsDoNotMatchIntendedTriangle) {
 	EXPECT_FALSE(incompleteTable.Lookup(BuildTriangle(0, 0, 0, 1, 0, 0, 0, 1, 0)));
 }
 
-TEST(HashTableTests, IncompleteFacetDoesNotInsertTriangleUsingPreviousVertices) {
+TEST(HashTableTests, IncompleteFacetRegressionDetectsStaleVertexReuse) {
 	TemporaryStlFile file(
 		"solid incomplete\n"
 		" outer loop\n  vertex 1 0 0\n  vertex 2 0 0\n  vertex 3 0 0\n endloop\n"
@@ -1174,7 +1174,7 @@ TEST(HashTableTests, MalformedVertexRecordThrowsAfterPreservingParsedFacets) {
 		"endsolid malformed_vertex\n");
 	HashTable table(1'000'000);
 
-	EXPECT_THROW(table.Construct(file.path().string()), std::runtime_error);
+	EXPECT_THROW(table.Construct(file.path().string()), std::system_error);
 	EXPECT_TRUE(table.Lookup(BuildTriangle(0, 0, 0, 1, 0, 0, 0, 1, 0)));
 	EXPECT_FALSE(table.Lookup(BuildTriangle(2, 2, 2, 3, 2, 2, 2, 3, 2)));
 }
@@ -1196,7 +1196,7 @@ TEST(HashTableTests, MalformedReconstructionLeavesOnlyItsSuccessfullyParsedPrefi
 	table.Construct(original.path().string());
 	ASSERT_TRUE(table.Lookup(originalTriangle));
 
-	EXPECT_THROW(table.Construct(malformedReplacement.path().string()), std::runtime_error);
+	EXPECT_THROW(table.Construct(malformedReplacement.path().string()), std::system_error);
 	EXPECT_FALSE(table.Lookup(originalTriangle));
 	EXPECT_TRUE(table.Lookup(parsedReplacement));
 }
@@ -1409,7 +1409,7 @@ TEST(HashTableTests, MalformedFirstReconstructionClearsPreviousContents) {
 	table.Construct(original.path().string());
 	ASSERT_TRUE(table.Lookup(originalTriangle));
 
-	EXPECT_THROW(table.Construct(malformedReplacement.path().string()), std::runtime_error);
+	EXPECT_THROW(table.Construct(malformedReplacement.path().string()), std::system_error);
 	EXPECT_FALSE(table.Lookup(originalTriangle));
 	EXPECT_FALSE(table.Lookup(BuildTriangle(5, 5, 0, 6, 5, 0, 5, 6, 0)));
 }
