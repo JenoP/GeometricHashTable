@@ -92,7 +92,7 @@ namespace Geometry
 			result.ptr = stlLine.data() + VERTEX_LEN;
 			end = stlLine.data() + stlLine.size();
 
-			for (auto* point : { &vertex.x, &vertex.y, &vertex.z})
+			for (auto* point : { &vertex.x, &vertex.y, &vertex.z })
 			{
 				result = std::from_chars(result.ptr + WHITESPACE_LEN,
 					end, *point);
