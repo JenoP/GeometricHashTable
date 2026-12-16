@@ -657,36 +657,57 @@ int RunLookupBenchmarks(const BenchmarkOptions& options)
 	HashTable table(TABLE_SIZE);
 	table.Construct(options.stlPath.string());
 
-	const Triangle known = BuildTriangle(
-		0.0, 0.0, 0.0,
-		1.0, 0.0, 0.6661729,
-		1.0, 1.0, 0.6646931);
+	const std::vector<Triangle> firstTriangle = LoadLookupTriangles(options.stlPath, 1);
+	const Triangle known = firstTriangle.front();
+	if (!table.Lookup(known))
+		throw std::runtime_error("The first STL facet was not available for lookup benchmarking.");
 
-	const Triangle reordered = BuildTriangle(
-		1.0, 1.0, 0.6646931,
-		0.0, 0.0, 0.0,
-		1.0, 0.0, 0.6661729);
+	Triangle reordered{ known[2], known[1], known[0] };
+	reordered.Normalize();
 
-	const Triangle missing = BuildTriangle(
-		9.0, 9.0, 9.0,
-		9.0, 9.0, 9.1,
-		9.0, 9.1, 9.0);
+	const auto coordinateVariant = [](double value, bool sameCell) {
+		const std::int64_t originalCell = quantize(value, EPSILON);
+		const std::array<double, 12> offsets{
+			0.1, -0.1, 0.2, -0.2, 0.4, -0.4,
+			0.6, -0.6, 1.1, -1.1, 2.1, -2.1 };
+		for (const double offset : offsets) {
+			const double candidate = value + offset * EPSILON;
+			if (candidate != value &&
+				((quantize(candidate, EPSILON) == originalCell) == sameCell))
+				return candidate;
+		}
+		if (sameCell)
+			return value;
+		throw std::runtime_error("Unable to construct an adjacent-cell benchmark coordinate.");
+	};
 
-	auto triangleExists = table.Lookup(known);
+	Triangle withinCell = known;
+	withinCell[2].z = coordinateVariant(withinCell[2].z, true);
+	withinCell.Normalize();
+	Triangle adjacentCell = known;
+	adjacentCell[2].x = coordinateVariant(adjacentCell[2].x, false);
+	adjacentCell.Normalize();
+
+	Triangle missing;
+	bool foundMissing = false;
+	for (std::uint32_t attempt = 0; attempt <= TABLE_SIZE; ++attempt) {
+		const double offset = 10.0 + static_cast<double>(attempt);
+		missing = BuildTriangle(offset, offset, offset,
+			offset + 0.1, offset, offset,
+			offset, offset + 0.1, offset);
+		if (!table.Lookup(missing)) {
+			foundMissing = true;
+			break;
+		}
+	}
+	if (!foundMissing)
+		throw std::runtime_error("Unable to construct an absent-triangle benchmark query.");
 
 	std::cout << "\nLookup (" << options.lookupIterations << " iterations)\n";
 	RunLookupBenchmark("lookup-known", table, known, options.lookupIterations, true);
 	RunLookupBenchmark("lookup-reordered-normalized", table, reordered, options.lookupIterations, true);
-	const Triangle withinCell = BuildTriangle(
-		0.0, 0.0, 0.0,
-		1.0, 0.0, 0.6661729,
-		1.0, 1.0, 0.6646931 + EPSILON / 10.0);
 	RunLookupBenchmark("lookup-same-quantized-cell-hit", table, withinCell,
 		options.lookupIterations, true);
-	const Triangle adjacentCell = BuildTriangle(
-		0.0, 0.0, 0.0,
-		1.0, 0.0, 0.6661729,
-		1.0 + EPSILON * 0.6, 1.0, 0.6646931);
 	RunLookupBenchmark("lookup-adjacent-quantized-cell-miss", table, adjacentCell,
 		options.lookupIterations, false);
 	RunLookupBenchmark("lookup-missing", table, missing, options.lookupIterations, false);
