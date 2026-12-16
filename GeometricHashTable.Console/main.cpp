@@ -47,10 +47,13 @@ static inline Triangle GetTriangle(const std::string& triangleStr)
 	ParseResult result;
 	result.ptr = triangleStr.data();
 
+	unsigned index = 0;
 	const auto end = triangleStr.data() + triangleStr.size();
 
-	for (auto& vertex : triangle)
+	while (index < TRIANGLE_VERTEX_COUNT)
 	{
+		auto& vertex = triangle[index++];
+
 		for (auto* point : { &vertex.x, &vertex.y, &vertex.z })
 		{
 			while (!IsDigitOrMinus(*result.ptr))
@@ -63,6 +66,7 @@ static inline Triangle GetTriangle(const std::string& triangleStr)
 	}
 
 	triangle.Normalize();
+
 	return triangle;
 }
 
