@@ -85,9 +85,9 @@ namespace Geometry
 		unsigned index = 0;
 
 		while (std::getline(stlFile >> std::ws, stlLine) &&
-			stlLine.starts_with(VERTEX_STR))
+			   stlLine.starts_with(VERTEX_STR))
 		{
-			auto& vertex = triangle[index];
+			auto& vertex = triangle[index++];
 
 			result.ptr = stlLine.data() + VERTEX_LEN;
 			end = stlLine.data() + stlLine.size();
@@ -97,8 +97,6 @@ namespace Geometry
 				result = std::from_chars(result.ptr + WHITESPACE_LEN,
 					end, *point);
 			}
-
-			index++;
 		}
 
 		triangle.Normalize();
