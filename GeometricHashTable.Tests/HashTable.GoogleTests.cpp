@@ -2023,7 +2023,7 @@ TEST(TriangleTests, NormalizeOfTiedVerticesKeepsAllCoordinates) {
 
 TEST(TriangleTests, ConstantsMatchTheStlKeywords) {
 	EXPECT_STREQ(VERTEX_STR, "vertex");
-	EXPECT_STREQ(OUTER_LOOP, "outer loop");
+	EXPECT_STREQ(OUTER_LOOP_STR, "outer loop");
 	EXPECT_EQ(WHITESPACE_LEN, 1);
 	EXPECT_EQ(static_cast<std::size_t>(VERTEX_LEN), std::strlen(VERTEX_STR));
 }
