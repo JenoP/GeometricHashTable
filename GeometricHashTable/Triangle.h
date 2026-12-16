@@ -81,8 +81,8 @@ namespace Geometry
 		std::string stlLine;
 		const char* end;
 
-		ParseResult result;
 		unsigned index = 0;
+		ParseResult result;
 
 		while (std::getline(stlFile >> std::ws, stlLine) &&
 			   stlLine.starts_with(VERTEX_STR))
