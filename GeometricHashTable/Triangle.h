@@ -11,7 +11,7 @@ namespace Geometry
 
 	static constexpr auto VERTEX_STR = "vertex";
 	static constexpr auto VERTEX_LEN = 6; // Length of string "vertex".
-	static constexpr auto OUTER_LOOP = "outer loop";
+	static constexpr auto OUTER_LOOP_STR = "outer loop";
 	static constexpr auto WHITESPACE_LEN = 1; // Length of whitespace character.
 
 	inline bool IsAlmostEqual(const double a, const double b)

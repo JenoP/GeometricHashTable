@@ -49,7 +49,7 @@ void HashTable::_ConstructTriangle(std::ifstream& stlFile)
 
 	while (std::getline(stlFile >> std::ws, stlLine))
 	{
-		if (stlLine.starts_with(OUTER_LOOP))
+		if (stlLine.starts_with(OUTER_LOOP_STR))
 		{
 			GetTriangle(stlFile, triangle);
 
