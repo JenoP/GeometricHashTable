@@ -37,7 +37,7 @@ void HashTable::_Initialize(const std::string& stlFileStr, std::ifstream& stlFil
 	m_Triangles.resize(m_maxEntries);
 }
 
-static inline uint32_t Hash(const Triangle& triangle, const uint32_t maxEntries)
+inline uint32_t Hash(const Triangle& triangle, const uint32_t maxEntries)
 {
 	return hashTriangle(triangle[0], triangle[1], triangle[2], maxEntries);
 }

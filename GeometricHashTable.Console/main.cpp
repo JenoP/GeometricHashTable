@@ -27,7 +27,7 @@ static constexpr auto CMD_LINE_USAGE =
 static constexpr auto MAX_TRIANGLES = 1'000'000; // 1 Million.
 
 
-static inline bool IsDigitOrMinus(char c)
+inline bool IsDigitOrMinus(char c)
 {
 	// Treat minus sign ('-') as part of a signed number.
 
@@ -40,7 +40,7 @@ static inline bool IsDigitOrMinus(char c)
 //  "{1.000e+00,1.000e+00,6.646931e-01}"
 //  "{0.000e+00,1.000e+00,0.000e+00}}"
 
-static inline Triangle GetTriangle(const std::string& triangleStr)
+inline Triangle GetTriangle(const std::string& triangleStr)
 {
 	Triangle triangle;
 
@@ -71,7 +71,7 @@ static inline Triangle GetTriangle(const std::string& triangleStr)
 }
 
 template<typename Duration, typename Start, typename Stop>
-static inline auto ElapsedTime(const Start& start, const Stop& end)
+inline auto ElapsedTime(const Start& start, const Stop& end)
 {
 	return std::chrono::duration_cast<Duration>(end - start).count();
 }
