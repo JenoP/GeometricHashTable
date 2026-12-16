@@ -111,7 +111,7 @@ Run the GoogleTest executable directly:
 .\x64\Release\GeometricHashTable.Tests.exe
 ```
 
-The shared GoogleTest source contains 159 active tests across nine suites, plus 9 `DISABLED_` tests that document known defects (run them with `--gtest_also_run_disabled_tests`; those that exercise undefined behavior can abort and must not be run in the Debug coverage executable). Known base-code defects are pinned by active characterization tests where that is safe, and by `DISABLED_` tests that state the desired behavior. The unit-test and coverage projects compile the console `main.cpp` with its entry point renamed, allowing the actual command-line orchestration to be exercised in-process while keeping the production console target unchanged. Coverage runs execute the same tests against instrumented library and console source.
+The shared GoogleTest source contains 160 active tests across nine suites, plus 9 `DISABLED_` tests that document known defects (run them with `--gtest_also_run_disabled_tests`; those that exercise undefined behavior can abort and must not be run in the Debug coverage executable). Known base-code defects are pinned by active characterization tests where that is safe, and by `DISABLED_` tests that state the desired behavior. The unit-test and coverage projects compile the console `main.cpp` with its entry point renamed, allowing the actual command-line orchestration to be exercised in-process while keeping the production console target unchanged. Coverage runs execute the same tests against instrumented library and console source.
 
 | Suite | Tests |
 |---|---:|
@@ -119,12 +119,12 @@ The shared GoogleTest source contains 159 active tests across nine suites, plus 
 | `Point3Tests` | 11 |
 | `TriangleTests` | 9 |
 | `TriangleParsingTests` | 29 |
-| `HashTests` | 28 |
+| `HashTests` | 29 |
 | `HashTableTests` | 56 |
 | `ParseResultTests` | 2 |
 | `IsAlmostEqualTests` | 1 |
 | `HashTableModelTests` | 6 |
-| **Total** | **159** |
+| **Total** | **160** |
 
 The tests cover, among other cases:
 
@@ -138,7 +138,7 @@ The tests cover, among other cases:
 - matching point/triangle equality and default-hash results, including same-cell and adjacent-cell boundary cases
 - NaN-characterized parsing/comparison behavior and negative-zero quantization
 - every triangle vertex permutation
-- winding-sensitive and winding-independent hash variants
+- winding-sensitive and winding-independent hash variants, with fixed reference vectors for point and triangle hashes
 - custom-tolerance triangle hashing across same-cell coordinate variants, vertex permutations, and bounded table sizes; deterministic structured point and triangle samples also check bucket spread
 - empty, degenerate (including exactly two repeated vertices), duplicate, and colliding facets; one-bucket collision tests verify the first facet in file order is retained. Malformed numeric data on a matching vertex line raises a conversion error while preserving facets already parsed. Interleaved records and incomplete groups can produce unintended stored triangles; characterization tests assert the current phantom triangles and `DISABLED_` tests state the intended behavior.
 - the ordered-vertex comparison performed by `Lookup()` and the requirement to normalize query triangles
@@ -180,12 +180,12 @@ Measured groups include:
 - fresh-table construction at 250k, 1m, and 4m buckets, plus repeated construction on a reused table and repeated empty-file, replacement-file, and missing-file reconstruction; facet throughput is based on the actual count of `outer loop` records in the selected fixture
 - serial, parallel, and bulk initialization of equivalent slot layouts, with every strategy resetting and validating all bytes in every slot
 - exact and explicitly normalized reordered queries, negative scientific-notation STL construction with exact/same-cell hits and adjacent-cell misses along x, y, and z, interleaved non-vertex-record, incomplete-facet, empty-facet and missing-`endloop` current-behavior checks, repeated-vertex exact/same-cell hit and miss checks, same-quantized-cell hits, adjacent-cell misses, missing, mixed, randomized, and controlled direct-map collision hit/miss workloads
-- order-independent, custom-tolerance, and winding-sensitive triangle hashes, plus point, quantization, mixer, and stream-based `GetTriangle()` parser microbenchmarks, including consecutive short and long records
+- order-independent, custom-tolerance, and winding-sensitive triangle hashes, plus point, quantization, mixer, and stream-based `GetTriangle()` parser microbenchmarks, including consecutive short and long records; core point/triangle hash benchmarks first validate fixed output vectors
 - hash distribution across 4096 buckets, with a deterministic 65,536-sample correctness preflight that fails if either hash collapses into an empty bucket or exceeds 64 entries per bucket
 - quantized-cell point ordering and explicit `Triangle::Normalize()` workloads covering permutations, duplicate vertices, and quantized ordering ties
 - full `facet`/`outer loop`/`endloop`/`endfacet` block parsing, a 20,000-facet synthetic STL construction checked against a first-wins oracle, and a fixture validation that compares `GetTriangle()` with an independent parser and every lookup with the oracle (reporting the direct-map hit rate)
 
-Lookup workloads validate expected results with checksums and fail the executable on a mismatch, including the repeated-vertex exact/same-cell cases and the empty-reconstruction check that a reused table no longer returns its previous triangle. For an incomplete facet, the benchmark checks the current behavior: the phantom triangle is retained (and so is a facet lost to a missing `endloop`). These are characterizations of known limitations, not evidence that such input is supported. The construction harness also verifies that independently constructed tables retain separate contents when one is reconstructed. The custom-tolerance triangle-hash benchmark verifies same-cell equivalence and vertex-permutation invariance before timing, then checks its result checksum. Ordinary, bounded-input, and negative scientific-notation parser workloads verify exact parsed coordinates before and after timing; the bounded-input workload excludes trailing backing-storage text from the string passed to the parser. The negative-coordinate lookup workload checks exact and same-cell hits plus adjacent-cell misses on each axis. One-bucket collision fixtures verify that the first triangle in file order remains lookupable and the displaced triangle is rejected, in both facet orders. These correctness checks guard coordinate parsing, the equality/hash contract, reconstruction, and the documented direct-map collision behavior. This executable is a benchmark smoke/correctness harness, not a separate unit-test project. Benchmark timings are observations, not asserted performance thresholds; run Release builds on a representative, otherwise-idle machine when comparing results.
+Lookup workloads validate expected results with checksums and fail the executable on a mismatch, including the repeated-vertex exact/same-cell cases and the empty-reconstruction check that a reused table no longer returns its previous triangle. For an incomplete facet, the benchmark checks the current behavior: the phantom triangle is retained (and so is a facet lost to a missing `endloop`). These are characterizations of known limitations, not evidence that such input is supported. The construction harness also verifies that independently constructed tables retain separate contents when one is reconstructed. The hash microbenchmarks verify fixed point, order-independent triangle, and winding-sensitive triangle outputs against known vectors before timing. The custom-tolerance triangle-hash benchmark verifies same-cell equivalence and vertex-permutation invariance before timing, then checks its result checksum. Ordinary, bounded-input, and negative scientific-notation parser workloads verify exact parsed coordinates before and after timing; the bounded-input workload excludes trailing backing-storage text from the string passed to the parser. The negative-coordinate lookup workload checks exact and same-cell hits plus adjacent-cell misses on each axis. One-bucket collision fixtures verify that the first triangle in file order remains lookupable and the displaced triangle is rejected, in both facet orders. These correctness checks guard coordinate parsing, the equality/hash contract, reconstruction, and the documented direct-map collision behavior. This executable is a benchmark smoke/correctness harness, not a separate unit-test project. Benchmark timings are observations, not asserted performance thresholds; run Release builds on a representative, otherwise-idle machine when comparing results.
 
 ## Code coverage
 
@@ -220,9 +220,9 @@ The coverage executable compiles the shared GoogleTest source, `HashTable.cpp`, 
 | Layer | Current evidence | Notes |
 |---|---|---|
 | Build | x64 Release solution and Debug coverage executable built successfully | Debug coverage linking reports two missing GoogleTest PDB warnings (LNK4099) |
-| GoogleTest | x64 Release: **159/159 active tests passed** (9 `DISABLED_` defect-demonstration tests not run by default); x64 Debug coverage executable: **159/159 passed** | The `DISABLED_` tests that are safe to run (missing trailing coordinate, incomplete facet, fixture collision loss) fail or misbehave as designed |
-| Benchmarks | x64 Release smoke run (`1 32`) exits 0 | All checksum, oracle and characterization checks pass; the fixture hit rate is about 95.21% of facets because of direct-map collisions |
-| Coverage tests | Debug `Run-Coverage.ps1` passes its gate | Per-file line coverage stays above 90%; the unreached lines are console failure paths only reachable through `DISABLED_` tests |
+| GoogleTest | x64 Release: **160/160 active tests passed** (9 `DISABLED_` defect-demonstration tests not run by default); x64 Debug coverage executable: **160/160 passed** | The `DISABLED_` tests that are safe to run (missing trailing coordinate, incomplete facet, fixture collision loss) fail or misbehave as designed |
+| Benchmarks | x64 Release smoke run (`1 32`) exits 0 | Checksum, oracle, characterization, and fixed hash-vector checks pass; the fixture hit rate is about 95.21% of facets because of direct-map collisions |
+| Coverage tests | Debug `Run-Coverage.ps1` passes its gate | 96.60% overall line coverage and 97.91% block coverage; each instrumented file exceeds 90% line and block coverage |
 
 The coverage executable compiles the same GoogleTest source as the unit-test executable. A previous Debug abort in `TriangleParsingTests.IncompleteCoordinatesThrowSystemError` was caused by `GetTriangle()` passing `first > last` to `std::from_chars` for a vertex line with a missing trailing coordinate (`vertex 1 2`); that input is now covered only by a `DISABLED_` test so the Debug gate runs to completion.
 

@@ -2049,6 +2049,17 @@ TEST(HashTests, Mix64MatchesSplitMix64ReferenceOutputs) {
 	EXPECT_EQ(mix64(0x9E3779B97F4A7C15ULL), 0x6E789E6AA1B965F4ULL);
 }
 
+TEST(HashTests, HashPointAndTriangleMatchReferenceVectors) {
+	const Point3 a{ 1.25, -2.5, 3.75 };
+	const Point3 b{ -4.0, 5.0, 6.0 };
+	const Point3 c{ 7.0, 8.0, -9.0 };
+
+	EXPECT_EQ(hashPoint(a, 1e-6), 5'797'839'087'491'914'956ULL);
+	EXPECT_EQ(hashTriangle(a, b, c, 1'000'000), 340'200u);
+	EXPECT_EQ(hashTriangle(a, b, c, 4'096), 1'393u);
+	EXPECT_EQ(hashTriangle(a, b, c, 1'000'000, 1e-6, false), 430'691u);
+}
+
 TEST(HashTests, Mix64HasStrongAvalanche) {
 	const std::uint64_t bases[] = { 0ULL, 1ULL, ~0ULL, 0x0123456789ABCDEFULL };
 	std::size_t flippedBits = 0;

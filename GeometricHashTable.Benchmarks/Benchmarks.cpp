@@ -786,6 +786,15 @@ void RunHashBenchmarks(std::size_t iterations)
 	const Point3 a{ 1.25, -2.5, 3.75 };
 	const Point3 b{ -4.0, 5.0, 6.0 };
 	const Point3 c{ 7.0, 8.0, -9.0 };
+	constexpr std::uint64_t expectedPointHash = 5'797'839'087'491'914'956ULL;
+	constexpr std::uint32_t expectedOrderIndependentHash = 340'200u;
+	constexpr std::uint32_t expectedWindingSensitiveHash = 430'691u;
+	if (hashPoint(a, 1e-6) != expectedPointHash ||
+		hashTriangle(a, b, c, TABLE_SIZE, 1e-6, true) != expectedOrderIndependentHash ||
+		hashTriangle(a, b, c, TABLE_SIZE, 1e-6, false) != expectedWindingSensitiveHash)
+	{
+		throw std::runtime_error("Hash benchmark reference-vector validation failed.");
+	}
 
 	std::cout << "\nHash microbenchmark (" << iterations << " iterations)\n";
 
