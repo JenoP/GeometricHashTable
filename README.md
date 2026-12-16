@@ -178,7 +178,7 @@ Use a short smoke workload locally or in CI:
 Measured groups include:
 
 - fresh-table construction at 250k, 1m, and 4m buckets, plus repeated construction on a reused table and repeated empty-file, replacement-file, and missing-file reconstruction; facet throughput is based on the actual count of `outer loop` records in the selected fixture
-- serial, parallel, and bulk slot initialization
+- serial, parallel, and bulk initialization of equivalent slot layouts, with every strategy resetting and validating all bytes in every slot
 - exact and explicitly normalized reordered queries, negative scientific-notation STL construction with exact/same-cell hits and adjacent-cell misses along x, y, and z, interleaved non-vertex-record, incomplete-facet, empty-facet and missing-`endloop` current-behavior checks, repeated-vertex exact/same-cell hit and miss checks, same-quantized-cell hits, adjacent-cell misses, missing, mixed, randomized, and controlled direct-map collision hit/miss workloads
 - order-independent, custom-tolerance, and winding-sensitive triangle hashes, plus point, quantization, mixer, and stream-based `GetTriangle()` parser microbenchmarks, including consecutive short and long records
 - hash distribution across 4096 buckets, with a deterministic 65,536-sample correctness preflight that fails if either hash collapses into an empty bucket or exceeds 64 entries per bucket

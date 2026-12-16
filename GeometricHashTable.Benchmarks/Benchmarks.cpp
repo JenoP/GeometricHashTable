@@ -184,21 +184,28 @@ struct BenchmarkSlotLayout
 	alignas(Triangle) std::uint8_t TriangleStorage[sizeof(Triangle)];
 };
 
-void InitializeSlotFlagsSerial(std::vector<BenchmarkSlotLayout>& slots)
+void InitializeSlotsSerial(std::vector<BenchmarkSlotLayout>& slots)
 {
 	for (auto& slot : slots)
-		slot.IsOccupied = 0;
+		std::memset(&slot, 0, sizeof(slot));
 }
 
-void InitializeSlotFlagsParallel(std::vector<BenchmarkSlotLayout>& slots)
+void InitializeSlotsParallel(std::vector<BenchmarkSlotLayout>& slots)
 {
 	std::for_each(std::execution::par_unseq, slots.begin(), slots.end(),
-		[](BenchmarkSlotLayout& slot) { slot.IsOccupied = 0; });
+		[](BenchmarkSlotLayout& slot) { std::memset(&slot, 0, sizeof(slot)); });
 }
 
 void InitializeSlotsWithBulkZero(std::vector<BenchmarkSlotLayout>& slots)
 {
 	std::memset(slots.data(), 0, slots.size() * sizeof(BenchmarkSlotLayout));
+}
+
+bool IsSlotZeroed(const BenchmarkSlotLayout& slot)
+{
+	const auto* bytes = reinterpret_cast<const unsigned char*>(&slot);
+	return std::all_of(bytes, bytes + sizeof(slot),
+		[](unsigned char value) { return value == 0; });
 }
 
 void RunInitializationStrategy(const char* name, const BenchmarkOptions& options,
@@ -218,8 +225,7 @@ void RunInitializationStrategy(const char* name, const BenchmarkOptions& options
 		initialize(slots);
 		const auto end = Clock::now();
 
-		if (!std::all_of(slots.begin(), slots.end(),
-			[](const BenchmarkSlotLayout& slot) { return slot.IsOccupied == 0; }))
+		if (!std::all_of(slots.begin(), slots.end(), IsSlotZeroed))
 		{
 			throw std::runtime_error(std::string("Initialization benchmark failed: ") + name);
 		}
@@ -237,9 +243,9 @@ void RunInitializationBenchmarks(const BenchmarkOptions& options)
 		(1024.0 * 1024.0);
 	std::cout << "\nSlot initialization strategies (" << TABLE_SIZE << " slots, "
 		<< std::fixed << std::setprecision(1) << storageMiB
-		<< " MiB; initialization only)\n";
-	RunInitializationStrategy("init-slot-flags-serial", options, InitializeSlotFlagsSerial);
-	RunInitializationStrategy("init-slot-flags-parallel", options, InitializeSlotFlagsParallel);
+		<< " MiB; all bytes reset to zero)\n";
+	RunInitializationStrategy("init-slots-serial", options, InitializeSlotsSerial);
+	RunInitializationStrategy("init-slots-parallel", options, InitializeSlotsParallel);
 	RunInitializationStrategy("init-slots-bulk-zero", options, InitializeSlotsWithBulkZero);
 }
 
