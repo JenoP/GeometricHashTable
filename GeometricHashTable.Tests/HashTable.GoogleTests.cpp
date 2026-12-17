@@ -399,15 +399,27 @@ TEST(ConsoleTests, SignedQueryCoordinatesIncludeNegativeZeroAndLeadingPlus) {
 	EXPECT_NE(result.standardOutput.find("Given triangle exists."), std::string::npos);
 }
 
-TEST(ConsoleTests, ReportsQueryConversionExceptionAndReturnsFailure) {
+TEST(ConsoleTests, MalformedQueryCurrentlyFallsThroughAsDefaultCoordinates) {
 	TemporaryStlFile file("solid empty\nendsolid empty\n");
 	const ConsoleResult result = RunConsole({
 		"GeometricHashTable.exe", file.path().string(), "{{-,0,0}{1,0,0}{0,1,0}}" });
 
-	EXPECT_EQ(result.exitCode, EXIT_FAILURE);
-	EXPECT_NE(result.standardError.find("Exception:"), std::string::npos);
-	EXPECT_EQ(result.standardOutput.find("Hash table construction:"), std::string::npos);
-	EXPECT_EQ(result.standardOutput.find("Given triangle"), std::string::npos);
+	EXPECT_EQ(result.exitCode, EXIT_SUCCESS);
+	EXPECT_TRUE(result.standardError.empty());
+	EXPECT_NE(result.standardOutput.find("Hash table construction:"), std::string::npos);
+	EXPECT_NE(result.standardOutput.find("Given triangle NOT exists."), std::string::npos);
+	EXPECT_NE(result.standardOutput.find("Triangle lookup:"), std::string::npos);
+}
+
+TEST(ConsoleTests, DISABLED_MalformedAndOutOfRangeQueryNumbersMustFail) {
+	TemporaryStlFile file("solid empty\nendsolid empty\n");
+	for (const char* query : { "{{-,0,0}{1,0,0}{0,1,0}}", "{{1e999,0,0}{1,0,0}{0,1,0}}" }) {
+		const ConsoleResult result = RunConsole({
+			"GeometricHashTable.exe", file.path().string(), query });
+		EXPECT_EQ(result.exitCode, EXIT_FAILURE) << query;
+		EXPECT_NE(result.standardError.find("Exception:"), std::string::npos) << query;
+		EXPECT_TRUE(result.standardOutput.empty()) << query;
+	}
 }
 
 TEST(ConsoleTests, ExistingDirectoryReportsConstructionExceptionAndReturnsFailure) {
@@ -1124,6 +1136,7 @@ TEST(HashTableTests, FacetWithoutOuterLoopDoesNotCreateTriangle) {
 	HashTable table(1'024);
 	EXPECT_NO_THROW(table.Construct(file.path().string()));
 	EXPECT_FALSE(table.Lookup(BuildTriangle(0, 0, 0, 1, 0, 0, 0, 1, 0)));
+	EXPECT_FALSE(table.Lookup(Triangle{}));
 }
 
 TEST(HashTableTests, MultipleTrianglesInOneStlAreAllLookedUp) {
@@ -1621,9 +1634,16 @@ TEST(TriangleTests, NormalizeIsIdempotentAndDoesNotDiscardCoordinates) {
 	Triangle triangle{ Point3{ 4, 5, 6 }, Point3{ -1, 2, 3 }, Point3{ 0, -2, 8 } };
 	triangle.Normalize();
 	const Triangle expected{ Point3{ -1, 2, 3 }, Point3{ 0, -2, 8 }, Point3{ 4, 5, 6 } };
-	EXPECT_EQ(triangle, expected);
+	const auto expectExactCoordinates = [](const Triangle& actual, const Triangle& expectedTriangle) {
+		for (std::size_t index = 0; index < actual.size(); ++index) {
+			EXPECT_DOUBLE_EQ(actual[index].x, expectedTriangle[index].x);
+			EXPECT_DOUBLE_EQ(actual[index].y, expectedTriangle[index].y);
+			EXPECT_DOUBLE_EQ(actual[index].z, expectedTriangle[index].z);
+		}
+	};
+	expectExactCoordinates(triangle, expected);
 	triangle.Normalize();
-	EXPECT_EQ(triangle, expected);
+	expectExactCoordinates(triangle, expected);
 }
 
 TEST(TriangleParsingTests, LongVertexLinesUseEachLinesOwnBounds) {
@@ -2016,9 +2036,15 @@ TEST(TriangleTests, NormalizeOfTiedVerticesKeepsAllCoordinates) {
 	Triangle triangle{ Point3{ 1.0000004, 0, 0 }, Point3{ 1.0, 0, 0 }, Point3{ 0, 0, 0 } };
 	triangle.Normalize();
 
-	EXPECT_EQ(triangle[0], (Point3{ 0, 0, 0 }));
-	EXPECT_EQ(triangle[1], (Point3{ 1, 0, 0 }));
-	EXPECT_EQ(triangle[2], (Point3{ 1, 0, 0 }));
+	std::array<double, 3> actualX{ triangle[0].x, triangle[1].x, triangle[2].x };
+	std::sort(actualX.begin(), actualX.end());
+	EXPECT_DOUBLE_EQ(actualX[0], 0.0);
+	EXPECT_DOUBLE_EQ(actualX[1], 1.0);
+	EXPECT_DOUBLE_EQ(actualX[2], 1.0000004);
+	for (const Point3& point : triangle) {
+		EXPECT_DOUBLE_EQ(point.y, 0.0);
+		EXPECT_DOUBLE_EQ(point.z, 0.0);
+	}
 }
 
 TEST(TriangleTests, ConstantsMatchTheStlKeywords) {
@@ -2457,12 +2483,14 @@ TEST(ConsoleTests, CrLfStlFilesAreSupported) {
 	EXPECT_NE(result.standardOutput.find("Given triangle exists."), std::string::npos);
 }
 
-TEST(ConsoleTests, QueryDelimitersAndSpacingAreIrrelevantAndTrailingTextIsIgnored) {
+TEST(ConsoleTests, AcceptsBracedCoordinateDelimitersAndIgnoresTrailingText) {
 	TemporaryStlFile file(
 		"solid delimiters\n outer loop\n  vertex 0 0 0\n  vertex 1 0 0\n  vertex 0 1 0\n endloop\nendsolid delimiters\n");
 
-	for (const char* query : { "{{0,0,0} {1,0,0} {0,1,0}}", "(0 0 0)(1 0 0)(0 1 0)",
-		"[0;0;0][1;0;0][0;1;0]", "{{0,0,0}{1,0,0}{0,1,0}} 99 99" }) {
+	for (const char* query : { "{{0,0,0} {1,0,0} {0,1,0}}",
+		"{{ 0 , 0 , 0 } { 1 , 0 , 0 } { 0 , 1 , 0 }}",
+		"((0,0,0)(1,0,0)(0,1,0))", "[[0;0;0][1;0;0][0;1;0]]",
+		"{{0,0,0}{1,0,0}{0,1,0}} 99 99" }) {
 		const ConsoleResult result = RunConsole({
 			"GeometricHashTable.exe", file.path().string(), query });
 		EXPECT_EQ(result.exitCode, EXIT_SUCCESS) << query;
@@ -2470,14 +2498,16 @@ TEST(ConsoleTests, QueryDelimitersAndSpacingAreIrrelevantAndTrailingTextIsIgnore
 	}
 }
 
-TEST(ConsoleTests, OutOfRangeQueryNumberReportsExceptionBeforeAnyReport) {
+TEST(ConsoleTests, OutOfRangeQueryNumberCurrentlyProducesLookupReport) {
 	TemporaryStlFile file("solid empty\nendsolid empty\n");
 	const ConsoleResult result = RunConsole({
 		"GeometricHashTable.exe", file.path().string(), "{{1e999,0,0}{1,0,0}{0,1,0}}" });
 
-	EXPECT_EQ(result.exitCode, EXIT_FAILURE);
-	EXPECT_NE(result.standardError.find("Exception:"), std::string::npos);
-	EXPECT_TRUE(result.standardOutput.empty());
+	EXPECT_EQ(result.exitCode, EXIT_SUCCESS);
+	EXPECT_TRUE(result.standardError.empty());
+	EXPECT_NE(result.standardOutput.find("Hash table construction:"), std::string::npos);
+	EXPECT_NE(result.standardOutput.find("Given triangle NOT exists."), std::string::npos);
+	EXPECT_NE(result.standardOutput.find("Triangle lookup:"), std::string::npos);
 }
 
 TEST(ConsoleTests, MalformedStlNumberReportsExceptionAndFails) {

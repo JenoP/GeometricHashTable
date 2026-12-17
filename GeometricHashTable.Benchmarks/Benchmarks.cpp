@@ -467,6 +467,13 @@ void RunRandomizedLookupBenchmark(const char* name, const HashTable& table,
 	if (queries.empty() || queries.size() != expectedResults.size())
 		throw std::invalid_argument("Randomized lookup benchmark requires matching non-empty queries and expectations.");
 
+	for (std::size_t index = 0; index < queries.size(); ++index)
+	{
+		const bool expected = expectedResults[index] != 0;
+		if (table.Lookup(queries[index]) != expected)
+			throw std::runtime_error(std::string("Randomized lookup preflight mismatch: ") + name);
+	}
+
 	std::vector<std::size_t> order(queries.size());
 	std::iota(order.begin(), order.end(), 0);
 	std::mt19937 random(0x5EEDu);
@@ -702,6 +709,8 @@ int RunLookupBenchmarks(const BenchmarkOptions& options)
 	}
 	if (!foundMissing)
 		throw std::runtime_error("Unable to construct an absent-triangle benchmark query.");
+	if (!table.Lookup(known) || !table.Lookup(reordered) || table.Lookup(missing))
+		throw std::runtime_error("Mixed lookup benchmark preflight mismatch.");
 
 	std::cout << "\nLookup (" << options.lookupIterations << " iterations)\n";
 	RunLookupBenchmark("lookup-known", table, known, options.lookupIterations, true);

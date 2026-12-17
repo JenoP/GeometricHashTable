@@ -80,8 +80,8 @@ $expectedSourcePaths = @(
 ) | ForEach-Object { [System.IO.Path]::GetFullPath($_) }
 $coveredSourcePaths = @{}
 $coveredHashTableFunctions = @{}
-$coveredTriangleParser = $false
-$coveredConsoleEntryPoint = $false
+$coveredTriangleParser = $null
+$coveredConsoleEntryPoint = $null
 
 $coverageTotals = [ordered]@{
 	LinesCovered = [long]0
@@ -141,19 +141,19 @@ foreach ($module in @($coverageReport.results.modules.module)) {
 		if ($sourcePath -eq $expectedSourcePaths[0]) {
 			foreach ($function in $sourceFunctions) {
 				if ($function.GetAttribute("type_name") -eq "HashTable") {
-					$coveredHashTableFunctions[$function.GetAttribute("name")] = $true
+					$coveredHashTableFunctions[$function.GetAttribute("name")] = $function
 				}
 			}
 		}
 		if ($sourcePath -eq $expectedSourcePaths[2]) {
-			$coveredTriangleParser = @($sourceFunctions | Where-Object {
+			$coveredTriangleParser = $sourceFunctions | Where-Object {
 				$_.GetAttribute("name") -eq "GetTriangle"
-			}).Count -gt 0
+			} | Select-Object -First 1
 		}
 		if ($sourcePath -eq $expectedSourcePaths[3]) {
-			$coveredConsoleEntryPoint = @($sourceFunctions | Where-Object {
+			$coveredConsoleEntryPoint = $sourceFunctions | Where-Object {
 				$_.GetAttribute("name") -eq "GeometricHashTableConsoleMain"
-			}).Count -gt 0
+			} | Select-Object -First 1
 		}
 
 		$fileTotals = [ordered]@{
@@ -199,11 +199,29 @@ $missingHashTableFunctions = @($expectedHashTableFunctions | Where-Object { -not
 if ($missingHashTableFunctions.Count -gt 0) {
 	throw "Coverage report is missing HashTable functions: $($missingHashTableFunctions -join ', '). Use an unoptimized Debug coverage build."
 }
-if (-not $coveredTriangleParser) {
+$requiredFunctions = @()
+foreach ($functionName in $expectedHashTableFunctions) {
+	$requiredFunctions += [pscustomobject]@{
+		Name = "HashTable::$functionName"
+		Function = $coveredHashTableFunctions[$functionName]
+	}
+}
+if ($null -eq $coveredTriangleParser) {
 	throw "Coverage report is missing GetTriangle from GeometricHashTable\Triangle.h. Use an unoptimized Debug coverage build."
 }
-if (-not $coveredConsoleEntryPoint) {
+$requiredFunctions += [pscustomobject]@{ Name = "Triangle::GetTriangle"; Function = $coveredTriangleParser }
+if ($null -eq $coveredConsoleEntryPoint) {
 	throw "Coverage report is missing GeometricHashTableConsoleMain from GeometricHashTable.Console\main.cpp."
+}
+$requiredFunctions += [pscustomobject]@{ Name = "GeometricHashTableConsoleMain"; Function = $coveredConsoleEntryPoint }
+foreach ($requiredFunction in $requiredFunctions) {
+	$function = $requiredFunction.Function
+	$executedLines = [long]$function.GetAttribute("lines_covered") +
+		[long]$function.GetAttribute("lines_partially_covered")
+	$executedBlocks = [long]$function.GetAttribute("blocks_covered")
+	if ($executedLines -eq 0 -and $executedBlocks -eq 0) {
+		throw "Required function $($requiredFunction.Name) is present in the coverage report but was not executed."
+	}
 }
 
 function Get-CoveragePercent([long]$covered, [long]$partial, [long]$missed) {
