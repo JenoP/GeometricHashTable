@@ -98,7 +98,7 @@ int main(int argc, char* argv[])
 
 		auto start = Clock::now();
 		hashTable.Construct(stlFileStr);
-		auto constructionMs = ElapsedTime<MilliSec>(start, Clock::now());
+		auto constructMs = ElapsedTime<MilliSec>(start, Clock::now());
 
 		const auto triangle = GetTriangle(triangleStr);
 
@@ -106,7 +106,7 @@ int main(int argc, char* argv[])
 		auto found = hashTable.Lookup(triangle);
 		auto lookupNs = ElapsedTime<NanoSec>(start, Clock::now());
 
-		std::cout << "Hash table construction: " << constructionMs << " MILLIsec" << '\n';
+		std::cout << "Hash table construction: " << constructMs << " MILLIsec" << '\n';
 		std::cout << "Given triangle " << (found ? "" : "NOT ") << "exists." << '\n';
 		std::cout << "Triangle lookup: " << lookupNs << " NANOsec" << '\n';
 
