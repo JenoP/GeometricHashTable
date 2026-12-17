@@ -7,7 +7,6 @@
 #include "HashTable.h"
 
 
-using namespace std;
 using namespace Geometry;
 
 using Clock = std::chrono::steady_clock;
@@ -27,13 +26,6 @@ static constexpr auto CMD_LINE_USAGE =
 static constexpr auto MAX_TRIANGLES = 1'000'000; // 1 Million.
 
 
-inline bool IsDigitOrMinus(char c)
-{
-	// Treat minus sign ('-') as part of a signed number.
-
-	return isdigit(c) || c == '-';
-}
-
 // Creates a triangle from the specified command-line input.
 // Example:
 // "{{0.000e+00,0.000e+00,0.000e+00}"
@@ -42,27 +34,24 @@ inline bool IsDigitOrMinus(char c)
 
 inline Triangle GetTriangle(const std::string& triangleStr)
 {
+	std::stringstream strStream(triangleStr);
 	Triangle triangle;
 
-	ParseResult result;
-	result.ptr = triangleStr.data();
-
 	unsigned index = 0;
-	const auto end = triangleStr.data() + triangleStr.size();
 
+	char ch;
+	strStream >> ch; // Skip very first '{'.
+	
 	while (index < TRIANGLE_VERTEX_COUNT)
 	{
 		auto& vertex = triangle[index++];
 
 		for (auto* point : { &vertex.x, &vertex.y, &vertex.z })
 		{
-			while (!IsDigitOrMinus(*result.ptr))
-			{
-				result.ptr++;
-			}
-
-			result = std::from_chars(result.ptr, end, *point);
+			strStream >> ch >> *point;
 		}
+
+		strStream >> ch;
 	}
 
 	triangle.Normalize();
