@@ -103,11 +103,11 @@ int main(int argc, char* argv[])
 		const auto triangle = GetTriangle(triangleStr);
 
 		start = Clock::now();
-		auto triangleExists = hashTable.Lookup(triangle);
+		auto found = hashTable.Lookup(triangle);
 		auto lookupNs = ElapsedTime<NanoSec>(start, Clock::now());
 
 		std::cout << "Hash table construction: " << constructionMs << " MILLIsec" << '\n';
-		std::cout << "Given triangle " << (triangleExists ? "" : "NOT ") << "exists." << '\n';
+		std::cout << "Given triangle " << (found ? "" : "NOT ") << "exists." << '\n';
 		std::cout << "Triangle lookup: " << lookupNs << " NANOsec" << '\n';
 
 		return EXIT_SUCCESS;
