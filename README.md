@@ -18,7 +18,7 @@ Dense, flat, memory efficient, cache friendly, super fast Hash table targeting h
 2. **Parse coordinates:** `Geometry::GetTriangle(std::ifstream&, Triangle&)` reads lines (skipping leading whitespace and blank lines) while they start with the lowercase keyword `vertex`, writing each into the next vertex slot. The first non-vertex line (normally `endloop`) ends the facet and is consumed. Exactly one separator character is skipped before each coordinate. Numeric conversion errors are surfaced as `std::system_error`. The parser does not count vertices: fewer than three leave stale or default slots (a phantom triangle, or the origin triangle when there are none), a missing `endloop` swallows the next `outer loop` line so that facet is lost, and four or more consecutive vertex lines write out of bounds.
 3. **Normalize:** `Triangle` is an aggregate, so initialization preserves supplied vertex order. Calling `Triangle::Normalize()` sorts its vertices in place; `GetTriangle()` normalizes parsed facets.
 4. **Hash:** Coordinates are converted to grid integers with `std::llround(coordinate / tolerance)`, then mixed with `mix64()`. By default, triangle vertex hashes are sorted before combining, so the hash is independent of vertex order.
-5. **Store:** `_ConstructTriangle()` normalizes each facet and stores it in its computed slot only if that slot is empty. There is no collision chain or probing.
+5. **Store:** `_LoadTriangles()` reads each facet through `GetTriangle()` and stores the normalized triangle in its computed slot only if that slot is empty. There is no collision chain or probing.
 6. **Reconstruct:** Each successful `Construct()` clears and resizes the table before reading the new file, replacing the previously loaded contents. A file-open failure occurs before this reset, so existing contents remain available.
 7. **Lookup:** `Lookup()` hashes the query to one slot and compares the stored and supplied vertices in order using `Point3` grid-cell equality.
 
@@ -111,11 +111,11 @@ Run the GoogleTest executable directly:
 .\x64\Release\GeometricHashTable.Tests.exe
 ```
 
-The shared GoogleTest source contains 160 active tests across nine suites, plus 10 `DISABLED_` tests that document known defects (run them with `--gtest_also_run_disabled_tests`; those that exercise undefined behavior can abort and must not be run in the Debug coverage executable). Known base-code defects are pinned by active characterization tests where that is safe, and by `DISABLED_` tests that state the desired behavior. The unit-test and coverage projects compile the console `main.cpp` with its entry point renamed, allowing the actual command-line orchestration to be exercised in-process while keeping the production console target unchanged. Coverage runs execute the same tests against instrumented library and console source.
+The shared GoogleTest source contains 162 active tests across nine suites, plus 9 `DISABLED_` tests that document known defects (run them with `--gtest_also_run_disabled_tests`; those that exercise undefined behavior can abort and must not be run in the Debug coverage executable). Known base-code defects are pinned by active characterization tests where that is safe, and by `DISABLED_` tests that state the desired behavior. The unit-test and coverage projects compile the console `main.cpp` with its entry point renamed, allowing the actual command-line orchestration to be exercised in-process while keeping the production console target unchanged. Coverage runs execute the same tests against instrumented library and console source.
 
 | Suite | Tests |
 |---|---:|
-| `ConsoleTests` | 17 |
+| `ConsoleTests` | 19 |
 | `Point3Tests` | 11 |
 | `TriangleTests` | 9 |
 | `TriangleParsingTests` | 29 |
@@ -124,7 +124,7 @@ The shared GoogleTest source contains 160 active tests across nine suites, plus 
 | `ParseResultTests` | 2 |
 | `IsAlmostEqualTests` | 1 |
 | `HashTableModelTests` | 6 |
-| **Total** | **160** |
+| **Total** | **162** |
 
 The tests cover, among other cases:
 
@@ -145,7 +145,7 @@ The tests cover, among other cases:
 - same-cell and adjacent-cell hash-table lookups, including coordinates differing by less than `1e-6` but quantizing differently
 - initial construction; same-file, different-file, and empty-file reconstruction; replacement of an occupied one-bucket slot; preservation of existing data after a file-open failure; replacement-table partial state after malformed numeric input interrupts reconstruction; clearing the table when malformed input appears before the first successfully parsed facet; and isolation between separately constructed tables during reconstruction
 - known and missing triangles in the included 100,000-facet STL fixture
-- console entry-point argument-count, extra-argument and missing-file handling (invalid invocations return failure and print the current `Usage:` and `Example:` text); successful hit/miss output and exit codes; the current behavior of skipping non-vertex construction records; scientific-notation query parsing with vertex normalization; malformed and out-of-range query numbers that currently fail stream extraction silently and still produce a normal lookup report; and an existing directory path that reaches the STL-open failure handler
+- console entry-point argument-count, extra-argument, missing-file and directory-path handling (invalid invocations return failure and print the current `Usage:` and `Example:` text); successful hit/miss output and exit codes; empty triangle arguments are rejected with usage text; truncated, malformed and out-of-range query strings currently fail stream extraction silently and still produce a normal lookup report; the current behavior of skipping non-vertex construction records; and scientific-notation query parsing with vertex normalization
 - STL construction with unrelated non-vertex records between vertices is currently characterized as storing the facet as origin vertices; this is a known parser limitation, not supported behavior
 - additional coverage: `GetTriangle()` stream contract (terminator consumption, stale slots, CRLF/tabs/blank lines, BOM, bit-exact round trips, one-separator and lowercase-only limitations); `mix64` reference vectors, avalanche, range-reduction consistency and bucket evenness; compile-time layout/copy/move `static_assert`s; and randomized model tests that compare the table against an independent line-based STL parser plus a first-wins direct-map oracle (including the 100,000-facet fixture, sparse and collision-heavy tables, in-cell/out-of-cell perturbations, all vertex permutations and concurrent const lookups)
 
@@ -201,7 +201,7 @@ By default, the report is written to `coverage.xml`. The script also verifies:
 
 - overall coverage of at least 90% lines and 95% blocks
 - at least 90% line and block coverage for each instrumented base source file
-- instrumented `HashTable` functions: `Construct`, `_Initialize`, `_ConstructTriangle`, and `Lookup`; each required function, the stream parser, and the console entry point must have at least one covered line or block
+- instrumented `HashTable` functions: `Construct`, `_Initialize`, `_LoadTriangles`, and `Lookup`; each required function, the stream parser, and the console entry point must have at least one covered line or block
 
 The thresholds are configurable:
 
@@ -219,16 +219,16 @@ The coverage executable compiles the shared GoogleTest source, `HashTable.cpp`, 
 
 | Layer | Current evidence | Notes |
 |---|---|---|
-| Build | x64 Release solution and Debug coverage executable built successfully | Debug coverage linking reports two missing GoogleTest PDB warnings (LNK4099) |
-| GoogleTest | x64 Release: **160/160 active tests passed** (10 `DISABLED_` defect-demonstration tests not run by default); x64 Debug coverage executable: **160/160 passed** | Disabled tests record desired behavior that current parser/table defects do not satisfy; dangerous undefined-behavior cases are not run in Debug |
+| Build | x64 Release solution, Release GoogleTest project, and Debug coverage executable built successfully | Debug coverage linking reports two missing GoogleTest PDB warnings (LNK4099) |
+| GoogleTest | x64 Release: **162/162 active tests passed** (9 `DISABLED_` defect-demonstration tests not run by default); x64 Debug coverage executable: **162/162 passed** | Disabled tests record desired behavior that current parser/table defects do not satisfy; dangerous undefined-behavior cases are not run in Debug |
 | Benchmarks | x64 Release smoke run (`1 32`) exits 0 | Checksum, oracle, characterization, and fixed hash-vector checks pass; the fixture hit rate is about 95.21% of facets because of direct-map collisions |
 | Coverage tests | Debug `Run-Coverage.ps1` passes its gate | 96.45% overall line coverage and 97.83% block coverage; each instrumented file exceeds 90% line and block coverage |
 
-The coverage executable compiles the same GoogleTest source as the unit-test executable. A previous Debug abort in `TriangleParsingTests.IncompleteCoordinatesThrowSystemError` was caused by `GetTriangle()` passing `first > last` to `std::from_chars` for a vertex line with a missing trailing coordinate (`vertex 1 2`); that input is now covered only by a `DISABLED_` test so the Debug gate runs to completion.
+`TriangleParsingTests.DISABLED_MissingTrailingCoordinateMustThrowSystemError` remains disabled because `GetTriangle()` passes `first > last` to `std::from_chars` for the input `vertex 1 2`, which can abort in a Debug build. Keep it out of the default Debug coverage run until the parser rejects incomplete coordinate records safely.
 
 ### Release readiness
 
-**Not ready for release.** The active unit tests, benchmark smoke run and coverage gate pass, but they partly characterize known defects rather than prove intended behavior. Blocking issues in the untouched base code: (1) `GetTriangle()` has an unbounded vertex index, so four or more consecutive `vertex` lines write out of bounds, and a vertex line with a missing coordinate passes `first > last` to `std::from_chars` (undefined behavior); (2) incomplete facets store phantom triangles (stale or origin vertices), and a missing `endloop` silently loses the next facet; (3) the console query parser has no end-of-input check, ignores failed/out-of-range numeric extraction (so malformed input can produce a success-shaped lookup report), and compares `triangleStr == ""` by pointer; (4) `Lookup()` on an unconstructed or zero-capacity table indexes an empty vector; (5) direct-map collisions silently discard triangles (about 4.8% of facets in the bundled fixture), contradicting the collision-free premise; (6) the STL parser accepts only lowercase keywords and one separator character. Also note that the headers are not self-contained and `Hash.h` relies on MSVC-only `std::_Unsigned128`. Resolve or explicitly constrain these behaviors, enable the corresponding `DISABLED_` tests, and rerun the Release unit suite, benchmark smoke test, and coverage gate before release. No production code was changed.
+**Not ready for release.** The active unit tests, benchmark smoke run and coverage gate pass, but they partly characterize known defects rather than prove intended behavior. Blocking issues in the untouched base code: (1) `GetTriangle()` has an unbounded vertex index, so four or more consecutive `vertex` lines write out of bounds, and a vertex line with a missing coordinate passes `first > last` to `std::from_chars` (undefined behavior); (2) incomplete facets store phantom triangles (stale or origin vertices), and a missing `endloop` silently loses the next facet; (3) the console query parser has no end-of-input check and ignores failed/out-of-range numeric extraction (so malformed input can produce a success-shaped lookup report); (4) `Lookup()` on an unconstructed or zero-capacity table indexes an empty vector; (5) direct-map collisions silently discard triangles (about 4.8% of facets in the bundled fixture), contradicting the collision-free premise; (6) the STL parser accepts only lowercase keywords and one separator character. The headers are not self-contained and `Hash.h` relies on MSVC-only `std::_Unsigned128`. Resolve or explicitly constrain these behaviors, enable the corresponding `DISABLED_` tests, and rerun the Release unit suite, benchmark smoke test, and coverage gate before release. No production code was changed.
 
 ## Continuous integration
 

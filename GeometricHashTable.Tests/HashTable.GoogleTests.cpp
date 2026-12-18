@@ -425,15 +425,15 @@ TEST(ConsoleTests, DISABLED_MalformedAndOutOfRangeQueryNumbersMustFail) {
 	}
 }
 
-TEST(ConsoleTests, ExistingDirectoryReportsConstructionExceptionAndReturnsFailure) {
+TEST(ConsoleTests, ExistingDirectoryIsRejectedByUsageValidation) {
 	TemporaryStlDirectory directory;
 	const ConsoleResult result = RunConsole({
 		"GeometricHashTable.exe", directory.path().string(), "{{0,0,0}{1,0,0}{0,1,0}}" });
 
 	EXPECT_EQ(result.exitCode, EXIT_FAILURE);
-	EXPECT_TRUE(result.standardOutput.empty());
-	EXPECT_NE(result.standardError.find("Exception: Unable to open given STL file."),
-		std::string::npos);
+	EXPECT_NE(result.standardOutput.find("Usage:"), std::string::npos);
+	EXPECT_NE(result.standardOutput.find("Example:"), std::string::npos);
+	EXPECT_TRUE(result.standardError.empty());
 }
 
 TEST(Point3Tests, DefaultAndQuantizedCellEquality) {
@@ -2538,21 +2538,30 @@ TEST(ConsoleTests, QueryMatchingParserPhantomTriangleReportsExists) {
 	EXPECT_NE(result.standardOutput.find("Given triangle exists."), std::string::npos);
 }
 
-// KNOWN DEFECT (disabled): `triangleStr == ""` compares pointers, so an empty triangle argument
-// never prints the usage text and the query parser runs off the end of the string.
-TEST(ConsoleTests, DISABLED_EmptyTriangleArgumentShowsUsageAndFails) {
+TEST(ConsoleTests, EmptyTriangleArgumentShowsUsageAndFails) {
 	TemporaryStlFile file("solid empty\nendsolid empty\n");
 	const ConsoleResult result = RunConsole({ "GeometricHashTable.exe", file.path().string(), "" });
 
 	EXPECT_EQ(result.exitCode, EXIT_FAILURE);
 	EXPECT_NE(result.standardOutput.find("Usage:"), std::string::npos);
+	EXPECT_TRUE(result.standardError.empty());
 }
 
-// KNOWN DEFECT (disabled): the query parser has no end-of-string check for truncated input.
-TEST(ConsoleTests, DISABLED_TruncatedTriangleArgumentFailsGracefully) {
+TEST(ConsoleTests, TruncatedTriangleArgumentCurrentlyProducesLookupReport) {
+	TemporaryStlFile file("solid empty\nendsolid empty\n");
+	const ConsoleResult result = RunConsole({
+		"GeometricHashTable.exe", file.path().string(), "{{0,0,0}{1,0,0}" });
+
+	EXPECT_EQ(result.exitCode, EXIT_SUCCESS);
+	EXPECT_NE(result.standardOutput.find("Given triangle NOT exists."), std::string::npos);
+	EXPECT_TRUE(result.standardError.empty());
+}
+
+TEST(ConsoleTests, DISABLED_TruncatedTriangleArgumentMustFailGracefully) {
 	TemporaryStlFile file("solid empty\nendsolid empty\n");
 	const ConsoleResult result = RunConsole({
 		"GeometricHashTable.exe", file.path().string(), "{{0,0,0}{1,0,0}" });
 
 	EXPECT_EQ(result.exitCode, EXIT_FAILURE);
+	EXPECT_TRUE(result.standardOutput.empty());
 }
