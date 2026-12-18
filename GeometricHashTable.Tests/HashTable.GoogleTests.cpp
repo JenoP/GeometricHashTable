@@ -295,6 +295,8 @@ TEST(ConsoleTests, InvalidArgumentCountsAndMissingFilesShowUsageAndFail) {
 	expectUsageAndFailure(RunConsole({
 		"GeometricHashTable.exe", "existing.stl" }));
 	expectUsageAndFailure(RunConsole({
+		"GeometricHashTable.exe", "", "{{0,0,0}{1,0,0}{0,1,0}}" }));
+	expectUsageAndFailure(RunConsole({
 		"GeometricHashTable.exe", "missing-console-test.stl", "{{0,0,0}{1,0,0}{0,1,0}}" }));
 	expectUsageAndFailure(RunConsole({
 		"GeometricHashTable.exe", "existing.stl", "{{0,0,0}{1,0,0}{0,1,0}}", "unexpected" }));
