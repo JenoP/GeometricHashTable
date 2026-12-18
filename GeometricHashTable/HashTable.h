@@ -22,7 +22,7 @@ public:
 private:
 	void _Initialize(const std::string& stlFilePath, std::ifstream& stlFile);
 
-	void _ConstructTriangle(std::ifstream& stlFile);
+	void _LoadTriangles(std::ifstream& stlFile);
 
 private:
 	const uint32_t m_maxEntries = 0;

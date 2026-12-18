@@ -76,7 +76,7 @@ int main(int argc, char* argv[])
 		const auto stlFilePath = (argc == 3 ? argv[1] : "");
 		const auto triangleStr = (argc == 3 ? argv[2] : "");
 
-		if (argc != 3 || !std::filesystem::exists(stlFilePath) ||
+		if (argc != 3 || !std::filesystem::is_regular_file(stlFilePath) ||
 			triangleStr == "")
 		{
 			std::cout << CMD_LINE_USAGE << '\n';

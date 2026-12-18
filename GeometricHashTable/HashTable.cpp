@@ -19,7 +19,7 @@ void HashTable::Construct(const std::string& stlFilePath)
 	std::ifstream stlFile;
 	_Initialize(stlFilePath, stlFile);
 
-	_ConstructTriangle(stlFile);
+	_LoadTriangles(stlFile);
 }
 
 void HashTable::_Initialize(const std::string& stlFilePath, std::ifstream& stlFile)
@@ -42,7 +42,7 @@ uint32_t Hash(const Triangle& triangle, const uint32_t maxEntries)
 	return hashTriangle(triangle[0], triangle[1], triangle[2], maxEntries);
 }
 
-void HashTable::_ConstructTriangle(std::ifstream& stlFile)
+void HashTable::_LoadTriangles(std::ifstream& stlFile)
 {
 	std::string stlLine;
 	Triangle triangle;
