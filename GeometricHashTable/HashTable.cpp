@@ -14,20 +14,20 @@ using namespace Geometry;
 HashTable::HashTable(const uint32_t maxEntries)
 	: m_maxEntries(maxEntries) { }
 
-void HashTable::Construct(const std::string& stlFileStr)
+void HashTable::Construct(const std::string& stlFilePath)
 {
 	std::ifstream stlFile;
-	_Initialize(stlFileStr, stlFile);
+	_Initialize(stlFilePath, stlFile);
 
 	_ConstructTriangle(stlFile);
 }
 
-void HashTable::_Initialize(const std::string& stlFileStr, std::ifstream& stlFile)
+void HashTable::_Initialize(const std::string& stlFilePath, std::ifstream& stlFile)
 {
 	// Disable buffering to reduce memory overhead.
 	stlFile.rdbuf()->pubsetbuf(nullptr, 0);
 
-	stlFile.open(stlFileStr);
+	stlFile.open(stlFilePath);
 	if (!stlFile.is_open())
 	{
 		throw std::invalid_argument("Unable to open given STL file.");

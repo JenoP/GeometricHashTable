@@ -23,7 +23,7 @@ static constexpr auto CMD_LINE_USAGE =
 "{0.000000e+00,1.000000e+00,0.000000e+00}}";
 
 
-static constexpr auto MAX_TRIANGLES = 1'000'000; // 1 Million.
+static constexpr auto HASH_TABLE_CAPACITY = 1'000'000; // 1 Million.
 
 
 // Creates a triangle from the specified command-line input.
@@ -73,20 +73,20 @@ int main(int argc, char* argv[])
 		std::ios_base::sync_with_stdio(false);
 		std::cin.tie(nullptr);
 
-		const auto stlFileStr = (argc == 3 ? argv[1] : "");
+		const auto stlFilePath = (argc == 3 ? argv[1] : "");
 		const auto triangleStr = (argc == 3 ? argv[2] : "");
 
-		if (argc != 3 || !std::filesystem::exists(stlFileStr) ||
+		if (argc != 3 || !std::filesystem::exists(stlFilePath) ||
 			triangleStr == "")
 		{
 			std::cout << CMD_LINE_USAGE << '\n';
 			return EXIT_FAILURE;
 		}
 
-		HashTable hashTable(MAX_TRIANGLES);
+		HashTable hashTable(HASH_TABLE_CAPACITY);
 
 		auto start = Clock::now();
-		hashTable.Construct(stlFileStr);
+		hashTable.Construct(stlFilePath);
 		auto constructMs = ElapsedTime<MilliSec>(start, Clock::now());
 
 		const auto triangle = GetTriangle(triangleStr);
