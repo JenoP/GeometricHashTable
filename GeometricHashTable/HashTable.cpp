@@ -39,7 +39,8 @@ void HashTable::_Initialize(const std::string& stlFilePath, std::ifstream& stlFi
 
 uint32_t Hash(const Triangle& triangle, uint32_t tableCapacity)
 {
-	return hashTriangle(triangle[0], triangle[1], triangle[2], tableCapacity);
+	return hashTriangle(triangle[0], triangle[1], triangle[2],
+		tableCapacity);
 }
 
 void HashTable::_LoadTriangles(std::ifstream& stlFile)

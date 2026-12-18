@@ -20,7 +20,8 @@ public:
 	bool Lookup(const Geometry::Triangle& triangle) const;
 
 private:
-	void _Initialize(const std::string& stlFilePath, std::ifstream& stlFile);
+	void _Initialize(const std::string& stlFilePath,
+		std::ifstream& stlFile);
 
 	void _LoadTriangles(std::ifstream& stlFile);
 
