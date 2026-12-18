@@ -311,9 +311,9 @@ TEST(ConsoleTests, ValidArgumentsReportSuccessfulTriangleLookup) {
 		"GeometricHashTable.exe", file.path().string(), "{{-1,0,0}{0,0,0}{0,1,0}}" });
 
 	EXPECT_EQ(result.exitCode, EXIT_SUCCESS);
-	EXPECT_NE(result.standardOutput.find("Hash table build:"), std::string::npos);
+	EXPECT_NE(result.standardOutput.find("Hash table build time:"), std::string::npos);
 	EXPECT_NE(result.standardOutput.find("Given triangle found."), std::string::npos);
-	EXPECT_NE(result.standardOutput.find("Triangle lookup:"), std::string::npos);
+	EXPECT_NE(result.standardOutput.find("Triangle lookup time:"), std::string::npos);
 	EXPECT_TRUE(result.standardError.empty());
 }
 
@@ -411,9 +411,9 @@ TEST(ConsoleTests, MalformedQueryCurrentlyFallsThroughAsDefaultCoordinates) {
 
 	EXPECT_EQ(result.exitCode, EXIT_SUCCESS);
 	EXPECT_TRUE(result.standardError.empty());
-	EXPECT_NE(result.standardOutput.find("Hash table build:"), std::string::npos);
+	EXPECT_NE(result.standardOutput.find("Hash table build time:"), std::string::npos);
 	EXPECT_NE(result.standardOutput.find("Given triangle found."), std::string::npos);
-	EXPECT_NE(result.standardOutput.find("Triangle lookup:"), std::string::npos);
+	EXPECT_NE(result.standardOutput.find("Triangle lookup time:"), std::string::npos);
 }
 
 TEST(ConsoleTests, DISABLED_MalformedAndOutOfRangeQueryNumbersMustFail) {
@@ -541,7 +541,10 @@ TEST(HashTests, QuantizationUsesToleranceAndHashHelpersAreStable) {
 	EXPECT_EQ(quantize(-1.0000004, 1e-6), quantize(-1.0000001, 1e-6));
 
 	const Point3 point{ -7.25, 0.5, 12.75 };
-	EXPECT_EQ(hashPoint(point, 1e-6), hashPoint(point, 1e-6));
+	const Point3 equivalentPoint = point;
+	const Point3 adjacentCell{ -7.25, 0.5, 12.75 + 1e-6 };
+	EXPECT_EQ(hashPoint(point, 1e-6), hashPoint(equivalentPoint, 1e-6));
+	EXPECT_NE(hashPoint(point, 1e-6), hashPoint(adjacentCell, 1e-6));
 	EXPECT_NE(mix64(0), mix64(1));
 }
 
@@ -1118,11 +1121,11 @@ TEST(HashTests, HashHandlesZeroNegativeAndPositiveCoordinates) {
 	const Point3 b{ 4.0, -5.0, 6.0 };
 	const Point3 c{ 7.0, 8.0, -9.0 };
 	EXPECT_LT(hashTriangle(a, b, c, 31), 31u);
-	EXPECT_EQ(hashTriangle(a, b, c, 31), hashTriangle(a, b, c, 31));
+	EXPECT_EQ(hashTriangle(a, b, c, 31), hashTriangle(c, a, b, 31));
 }
 
 TEST(HashTests, Mix64IsDeterministicForZero) {
-	EXPECT_EQ(mix64(0), mix64(0));
+	EXPECT_EQ(mix64(0), 0xE220A8397B1DCDAFULL);
 	EXPECT_NE(mix64(0), mix64(1));
 }
 
@@ -2452,7 +2455,7 @@ TEST(ConsoleTests, SuccessfulRunPrintsTheThreeReportLinesInOrder) {
 
 	EXPECT_EQ(result.exitCode, EXIT_SUCCESS);
 	EXPECT_TRUE(std::regex_match(result.standardOutput, std::regex(
-		"Hash table build: [0-9]+ ms\\nGiven triangle found\\.\\nTriangle lookup: [0-9]+ ns\\n")))
+		"Hash table build time: [0-9]+ ms\\nGiven triangle found\\.\\nTriangle lookup time: [0-9]+ ns\\n")))
 		<< result.standardOutput;
 }
 
@@ -2464,7 +2467,7 @@ TEST(ConsoleTests, MissingTriangleRunPrintsNotExistsInTheSameFormat) {
 
 	EXPECT_EQ(result.exitCode, EXIT_SUCCESS);
 	EXPECT_TRUE(std::regex_match(result.standardOutput, std::regex(
-		"Hash table build: [0-9]+ ms\\nGiven triangle NOT found\\.\\nTriangle lookup: [0-9]+ ns\\n")))
+		"Hash table build time: [0-9]+ ms\\nGiven triangle NOT found\\.\\nTriangle lookup time: [0-9]+ ns\\n")))
 		<< result.standardOutput;
 }
 
@@ -2510,9 +2513,9 @@ TEST(ConsoleTests, OutOfRangeQueryNumberCurrentlyProducesLookupReport) {
 
 	EXPECT_EQ(result.exitCode, EXIT_SUCCESS);
 	EXPECT_TRUE(result.standardError.empty());
-	EXPECT_NE(result.standardOutput.find("Hash table build:"), std::string::npos);
+	EXPECT_NE(result.standardOutput.find("Hash table build time:"), std::string::npos);
 	EXPECT_NE(result.standardOutput.find("Given triangle NOT found."), std::string::npos);
-	EXPECT_NE(result.standardOutput.find("Triangle lookup:"), std::string::npos);
+	EXPECT_NE(result.standardOutput.find("Triangle lookup time:"), std::string::npos);
 }
 
 TEST(ConsoleTests, MalformedStlNumberReportsExceptionAndFails) {
