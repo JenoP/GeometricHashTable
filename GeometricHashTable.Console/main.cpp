@@ -32,7 +32,7 @@ static constexpr auto HASH_TABLE_CAPACITY = 1'000'000; // 1 Million.
 //  "{1.000e+00,1.000e+00,6.646931e-01}"
 //  "{0.000e+00,1.000e+00,0.000e+00}}"
 
-inline Triangle GetTriangle(const std::string& triangleStr)
+Triangle GetTriangle(const std::string& triangleStr)
 {
 	std::stringstream strStream(triangleStr);
 	Triangle triangle;
@@ -60,7 +60,7 @@ inline Triangle GetTriangle(const std::string& triangleStr)
 }
 
 template<typename Duration, typename Start, typename Stop>
-inline auto ElapsedTime(const Start& start, const Stop& end)
+auto ElapsedTime(const Start& start, const Stop& end)
 {
 	return std::chrono::duration_cast<Duration>(end - start).count();
 }
