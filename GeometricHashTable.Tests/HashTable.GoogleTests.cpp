@@ -400,14 +400,17 @@ TEST(ConsoleTests, SignedQueryCoordinatesIncludeNegativeZeroAndLeadingPlus) {
 }
 
 TEST(ConsoleTests, MalformedQueryCurrentlyFallsThroughAsDefaultCoordinates) {
-	TemporaryStlFile file("solid empty\nendsolid empty\n");
+	TemporaryStlFile file(
+		"solid default_query\n"
+		" outer loop\n  vertex 0 0 0\n  vertex 0 0 0\n  vertex 0 0 0\n endloop\n"
+		"endsolid default_query\n");
 	const ConsoleResult result = RunConsole({
 		"GeometricHashTable.exe", file.path().string(), "{{-,0,0}{1,0,0}{0,1,0}}" });
 
 	EXPECT_EQ(result.exitCode, EXIT_SUCCESS);
 	EXPECT_TRUE(result.standardError.empty());
 	EXPECT_NE(result.standardOutput.find("Hash table construction:"), std::string::npos);
-	EXPECT_NE(result.standardOutput.find("Given triangle NOT exists."), std::string::npos);
+	EXPECT_NE(result.standardOutput.find("Given triangle exists."), std::string::npos);
 	EXPECT_NE(result.standardOutput.find("Triangle lookup:"), std::string::npos);
 }
 
@@ -2447,7 +2450,7 @@ TEST(ConsoleTests, SuccessfulRunPrintsTheThreeReportLinesInOrder) {
 
 	EXPECT_EQ(result.exitCode, EXIT_SUCCESS);
 	EXPECT_TRUE(std::regex_match(result.standardOutput, std::regex(
-		"Hash table construction: [0-9]+ MILLIsec\\nGiven triangle exists\\.\\nTriangle lookup: [0-9]+ NANOsec\\n")))
+		"Hash table construction: [0-9]+ ms\\nGiven triangle exists\\.\\nTriangle lookup: [0-9]+ ns\\n")))
 		<< result.standardOutput;
 }
 
@@ -2459,7 +2462,7 @@ TEST(ConsoleTests, MissingTriangleRunPrintsNotExistsInTheSameFormat) {
 
 	EXPECT_EQ(result.exitCode, EXIT_SUCCESS);
 	EXPECT_TRUE(std::regex_match(result.standardOutput, std::regex(
-		"Hash table construction: [0-9]+ MILLIsec\\nGiven triangle NOT exists\\.\\nTriangle lookup: [0-9]+ NANOsec\\n")))
+		"Hash table construction: [0-9]+ ms\\nGiven triangle NOT exists\\.\\nTriangle lookup: [0-9]+ ns\\n")))
 		<< result.standardOutput;
 }
 
