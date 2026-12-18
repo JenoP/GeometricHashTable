@@ -11,8 +11,8 @@
 using namespace Geometry;
 
 
-HashTable::HashTable(const uint32_t maxEntries)
-	: m_maxEntries(maxEntries) { }
+HashTable::HashTable(uint32_t tableCapacity)
+	: m_tableCapacity(tableCapacity) { }
 
 void HashTable::Construct(const std::string& stlFilePath)
 {
@@ -34,12 +34,12 @@ void HashTable::_Initialize(const std::string& stlFilePath, std::ifstream& stlFi
 	}
 	 
 	m_Triangles.clear();
-	m_Triangles.resize(m_maxEntries);
+	m_Triangles.resize(m_tableCapacity);
 }
 
-uint32_t Hash(const Triangle& triangle, const uint32_t maxEntries)
+uint32_t Hash(const Triangle& triangle, uint32_t tableCapacity)
 {
-	return hashTriangle(triangle[0], triangle[1], triangle[2], maxEntries);
+	return hashTriangle(triangle[0], triangle[1], triangle[2], tableCapacity);
 }
 
 void HashTable::_LoadTriangles(std::ifstream& stlFile)
@@ -53,7 +53,7 @@ void HashTable::_LoadTriangles(std::ifstream& stlFile)
 		{
 			GetTriangle(stlFile, triangle);
 
-			auto& slot = m_Triangles[Hash(triangle, m_maxEntries)];
+			auto& slot = m_Triangles[Hash(triangle, m_tableCapacity)];
 			if (!slot)
 			{
 				slot = triangle;
@@ -64,6 +64,6 @@ void HashTable::_LoadTriangles(std::ifstream& stlFile)
 
 bool HashTable::Lookup(const Triangle& supplied) const
 {
-	const auto& stored = m_Triangles[Hash(supplied, m_maxEntries)];
+	const auto& stored = m_Triangles[Hash(supplied, m_tableCapacity)];
 	return stored && *stored == supplied;
 }
