@@ -22,7 +22,8 @@ void HashTable::Build(const std::string& stlFilePath)
 	_LoadTriangles(stlFile);
 }
 
-void HashTable::_Initialize(const std::string& stlFilePath, std::ifstream& stlFile)
+void HashTable::_Initialize(const std::string& stlFilePath,
+	std::ifstream& stlFile)
 {
 	// Disable buffering to reduce memory overhead.
 	stlFile.rdbuf()->pubsetbuf(nullptr, 0);
