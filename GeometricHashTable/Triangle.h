@@ -79,10 +79,10 @@ namespace Geometry
 	inline void GetTriangle(std::ifstream& stlFile, Triangle& triangle)
 	{
 		std::string stlLine;
-		const char* end;
-
 		unsigned index = 0;
+		
 		ParseResult result;
+		const char* end;
 
 		while (std::getline(stlFile >> std::ws, stlLine) &&
 			   stlLine.starts_with(VERTEX_STR))
