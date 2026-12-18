@@ -14,7 +14,7 @@ class HashTable
 public:
 	explicit HashTable(uint32_t tableCapacity);
 
-	void Construct(const std::string& stlFilePath);
+	void Build(const std::string& stlFilePath);
 
 	[[nodiscard]]
 	bool Lookup(const Geometry::Triangle& triangle) const;

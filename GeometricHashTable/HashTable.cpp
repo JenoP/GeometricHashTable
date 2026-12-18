@@ -14,7 +14,7 @@ using namespace Geometry;
 HashTable::HashTable(uint32_t tableCapacity)
 	: m_tableCapacity(tableCapacity) { }
 
-void HashTable::Construct(const std::string& stlFilePath)
+void HashTable::Build(const std::string& stlFilePath)
 {
 	std::ifstream stlFile;
 	_Initialize(stlFilePath, stlFile);
