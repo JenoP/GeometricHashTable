@@ -76,7 +76,7 @@ int main(int argc, char* argv[])
 		const auto stlFilePath = (argc == 3 ? argv[1] : "");
 		const auto triangleStr = (argc == 3 ? argv[2] : "");
 
-		if (argc != 3 || *stlFilePath == '\0' ||
+		if (*stlFilePath == '\0' ||
 			!std::filesystem::is_regular_file(stlFilePath) ||
 			*triangleStr == '\0')
 		{
