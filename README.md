@@ -1,6 +1,6 @@
 # Geometric Hash Table
 
-Dense, flat, memory efficient, cache friendly, super fast Hash table targeting higher Cache-hit rates. Having given that Hash function is collision-free, implementation is heavily optimized for Lookups.
+A dense, flat hash table for fast triangle lookups using quantized geometric keys and direct-mapped storage. Hash collisions can displace earlier entries; see the release-readiness notes below.
 
 ## Project layout
 
@@ -14,12 +14,12 @@ Dense, flat, memory efficient, cache friendly, super fast Hash table targeting h
 
 ## How it works
 
-1. **Read ASCII STL:** `HashTable::Construct()` scans for each `outer loop` record and passes the stream to `GetTriangle()`. Binary STL is not supported.
+1. **Read ASCII STL:** `HashTable::Build()` scans for each `outer loop` record and passes the stream to `GetTriangle()`. Binary STL is not supported.
 2. **Parse coordinates:** `Geometry::GetTriangle(std::ifstream&, Triangle&)` reads lines (skipping leading whitespace and blank lines) while they start with the lowercase keyword `vertex`, writing each into the next vertex slot. The first non-vertex line (normally `endloop`) ends the facet and is consumed. Exactly one separator character is skipped before each coordinate. Numeric conversion errors are surfaced as `std::system_error`. The parser does not count vertices: fewer than three leave stale or default slots (a phantom triangle, or the origin triangle when there are none), a missing `endloop` swallows the next `outer loop` line so that facet is lost, and four or more consecutive vertex lines write out of bounds.
 3. **Normalize:** `Triangle` is an aggregate, so initialization preserves supplied vertex order. Calling `Triangle::Normalize()` sorts its vertices in place; `GetTriangle()` normalizes parsed facets.
 4. **Hash:** Coordinates are converted to grid integers with `std::llround(coordinate / tolerance)`, then mixed with `mix64()`. By default, triangle vertex hashes are sorted before combining, so the hash is independent of vertex order.
 5. **Store:** `_LoadTriangles()` reads each facet through `GetTriangle()` and stores the normalized triangle in its computed slot only if that slot is empty. There is no collision chain or probing.
-6. **Reconstruct:** Each successful `Construct()` clears and resizes the table before reading the new file, replacing the previously loaded contents. A file-open failure occurs before this reset, so existing contents remain available.
+6. **Reconstruct:** Each successful `Build()` clears and resizes the table before reading the new file, replacing the previously loaded contents. A file-open failure occurs before this reset, so existing contents remain available.
 7. **Lookup:** `Lookup()` hashes the query to one slot and compares the stored and supplied vertices in order using `Point3` grid-cell equality.
 
 ## Primary source files
@@ -69,7 +69,7 @@ The repository contains five Visual Studio projects. The workflow builds x64 Rel
 using namespace Geometry;
 
 HashTable table(1'000'000);
-table.Construct("GeometricHashTable.Console/wavy_surface_100000.stl");
+table.Build("GeometricHashTable.Console/wavy_surface_100000.stl");
 
 Triangle triangle{
 	Point3{ 0.0, 0.0, 0.0 },
@@ -201,7 +201,7 @@ By default, the report is written to `coverage.xml`. The script also verifies:
 
 - overall coverage of at least 90% lines and 95% blocks
 - at least 90% line and block coverage for each instrumented base source file
-- instrumented `HashTable` functions: `Construct`, `_Initialize`, `_LoadTriangles`, and `Lookup`; each required function, the stream parser, and the console entry point must have at least one covered line or block
+- instrumented `HashTable` functions: `Build`, `_Initialize`, `_LoadTriangles`, and `Lookup`; each required function, the stream parser, and the console entry point must have at least one covered line or block
 
 The thresholds are configurable:
 
@@ -220,9 +220,9 @@ The coverage executable compiles the shared GoogleTest source, `HashTable.cpp`, 
 | Layer | Current evidence | Notes |
 |---|---|---|
 | Build | x64 Release solution, Release GoogleTest project, and Debug coverage executable built successfully | Debug coverage linking reports two missing GoogleTest PDB warnings (LNK4099) |
-| GoogleTest | x64 Release: **162/162 active tests passed** (9 `DISABLED_` defect-demonstration tests not run by default); x64 Debug coverage executable: **162/162 passed** | Disabled tests record desired behavior that current parser/table defects do not satisfy; dangerous undefined-behavior cases are not run in Debug |
+| GoogleTest | x64 Release: **162/162 active tests passed** (9 `DISABLED_` defect-demonstration tests not run by default); instrumented Debug coverage run: **162/162 passed** | Disabled tests record desired behavior that current parser/table defects do not satisfy; dangerous undefined-behavior cases are not run in Debug |
 | Benchmarks | x64 Release smoke run (`1 32`) exits 0 | Checksum, oracle, characterization, and fixed hash-vector checks pass; the fixture hit rate is about 95.21% of facets because of direct-map collisions |
-| Coverage tests | Debug `Run-Coverage.ps1` passes its gate | 96.45% overall line coverage and 97.84% block coverage; each instrumented file exceeds 90% line and block coverage |
+| Coverage tests | Debug `Run-Coverage.ps1` passes its gate | 96.45% overall line coverage and 97.83% block coverage; each instrumented file exceeds 90% line and block coverage |
 
 `TriangleParsingTests.DISABLED_MissingTrailingCoordinateMustThrowSystemError` remains disabled because `GetTriangle()` passes `first > last` to `std::from_chars` for the input `vertex 1 2`, which can abort in a Debug build. Keep it out of the default Debug coverage run until the parser rejects incomplete coordinate records safely.
 

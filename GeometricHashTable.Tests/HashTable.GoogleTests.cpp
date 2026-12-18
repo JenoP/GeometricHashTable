@@ -311,8 +311,8 @@ TEST(ConsoleTests, ValidArgumentsReportSuccessfulTriangleLookup) {
 		"GeometricHashTable.exe", file.path().string(), "{{-1,0,0}{0,0,0}{0,1,0}}" });
 
 	EXPECT_EQ(result.exitCode, EXIT_SUCCESS);
-	EXPECT_NE(result.standardOutput.find("Hash table construction:"), std::string::npos);
-	EXPECT_NE(result.standardOutput.find("Given triangle exists."), std::string::npos);
+	EXPECT_NE(result.standardOutput.find("Hash table build:"), std::string::npos);
+	EXPECT_NE(result.standardOutput.find("Given triangle found."), std::string::npos);
 	EXPECT_NE(result.standardOutput.find("Triangle lookup:"), std::string::npos);
 	EXPECT_TRUE(result.standardError.empty());
 }
@@ -326,7 +326,7 @@ TEST(ConsoleTests, ValidArgumentsReportMissingTriangle) {
 		"GeometricHashTable.exe", file.path().string(), "{{5,5,5}{6,5,5}{5,6,5}}" });
 
 	EXPECT_EQ(result.exitCode, EXIT_SUCCESS);
-	EXPECT_NE(result.standardOutput.find("Given triangle NOT exists."), std::string::npos);
+	EXPECT_NE(result.standardOutput.find("Given triangle NOT found."), std::string::npos);
 	EXPECT_TRUE(result.standardError.empty());
 }
 
@@ -339,7 +339,7 @@ TEST(ConsoleTests, SkipsNonVertexRecordsDuringConstruction) {
 		"GeometricHashTable.exe", malformed.path().string(), "{{0,0,0}{1,0,0}{0,1,0}}" });
 
 	EXPECT_EQ(result.exitCode, EXIT_SUCCESS);
-	EXPECT_NE(result.standardOutput.find("Given triangle NOT exists."), std::string::npos);
+	EXPECT_NE(result.standardOutput.find("Given triangle NOT found."), std::string::npos);
 	EXPECT_TRUE(result.standardError.empty());
 }
 
@@ -357,7 +357,7 @@ TEST(ConsoleTests, ParsesScientificNotationAndNormalizesQueryVertices) {
 		"{{5.0e-1,-2.5,-3.75}{-1.25e+0,-2.5e0,-3.75}{-1.25,2.5e-1,-3.75}}" });
 
 	EXPECT_EQ(result.exitCode, EXIT_SUCCESS);
-	EXPECT_NE(result.standardOutput.find("Given triangle exists."), std::string::npos);
+	EXPECT_NE(result.standardOutput.find("Given triangle found."), std::string::npos);
 }
 
 TEST(ConsoleTests, NegativeCoordinatesRespectQuantizedLookupTolerance) {
@@ -374,13 +374,13 @@ TEST(ConsoleTests, NegativeCoordinatesRespectQuantizedLookupTolerance) {
 		"GeometricHashTable.exe", file.path().string(),
 		"{{-1.0000004,-2.0000004,-3.0000004}{-1.5000004,-2.0,-3.0}{-1.0,-2.5000004,-3.0}}" });
 	EXPECT_EQ(inside.exitCode, EXIT_SUCCESS);
-	EXPECT_NE(inside.standardOutput.find("Given triangle exists."), std::string::npos);
+	EXPECT_NE(inside.standardOutput.find("Given triangle found."), std::string::npos);
 
 	const ConsoleResult outside = RunConsole({
 		"GeometricHashTable.exe", file.path().string(),
 		"{{-1.0000006,-2.0,-3.0}{-1.5,-2.0,-3.0}{-1.0,-2.5,-3.0}}" });
 	EXPECT_EQ(outside.exitCode, EXIT_SUCCESS);
-	EXPECT_NE(outside.standardOutput.find("Given triangle NOT exists."), std::string::npos);
+	EXPECT_NE(outside.standardOutput.find("Given triangle NOT found."), std::string::npos);
 }
 
 TEST(ConsoleTests, SignedQueryCoordinatesIncludeNegativeZeroAndLeadingPlus) {
@@ -398,7 +398,7 @@ TEST(ConsoleTests, SignedQueryCoordinatesIncludeNegativeZeroAndLeadingPlus) {
 		"{{-0.0,+0.0,-0.0}{+1.0,-0.0,+0.0}{-0.0,+1.0,-0.0}}" });
 
 	EXPECT_EQ(result.exitCode, EXIT_SUCCESS);
-	EXPECT_NE(result.standardOutput.find("Given triangle exists."), std::string::npos);
+	EXPECT_NE(result.standardOutput.find("Given triangle found."), std::string::npos);
 }
 
 TEST(ConsoleTests, MalformedQueryCurrentlyFallsThroughAsDefaultCoordinates) {
@@ -411,8 +411,8 @@ TEST(ConsoleTests, MalformedQueryCurrentlyFallsThroughAsDefaultCoordinates) {
 
 	EXPECT_EQ(result.exitCode, EXIT_SUCCESS);
 	EXPECT_TRUE(result.standardError.empty());
-	EXPECT_NE(result.standardOutput.find("Hash table construction:"), std::string::npos);
-	EXPECT_NE(result.standardOutput.find("Given triangle exists."), std::string::npos);
+	EXPECT_NE(result.standardOutput.find("Hash table build:"), std::string::npos);
+	EXPECT_NE(result.standardOutput.find("Given triangle found."), std::string::npos);
 	EXPECT_NE(result.standardOutput.find("Triangle lookup:"), std::string::npos);
 }
 
@@ -581,10 +581,10 @@ TEST(HashTests, CustomToleranceControlsQuantization) {
 
 TEST(HashTableTests, MissingFileAndEmptyStlAreHandled) {
 	HashTable table(256);
-	EXPECT_THROW(table.Construct("this_file_should_not_exist.stl"), std::invalid_argument);
+	EXPECT_THROW(table.Build("this_file_should_not_exist.stl"), std::invalid_argument);
 
 	TemporaryStlFile empty("solid empty\nendsolid empty\n");
-	table.Construct(empty.path().string());
+	table.Build(empty.path().string());
 	EXPECT_FALSE(table.Lookup(BuildTriangle(1, 1, 1, 2, 1, 1, 1, 2, 1)));
 }
 
@@ -599,7 +599,7 @@ TEST(HashTableTests, ConstructsAndLooksUpMinimalAsciiStl) {
 		"endsolid test\n");
 
 	HashTable table(1'000'000);
-	table.Construct(file.path().string());
+	table.Build(file.path().string());
 
 	EXPECT_TRUE(table.Lookup(BuildTriangle(0, 0, 0, 0, 1, 0, 1, 0, 0)));
 	EXPECT_TRUE(table.Lookup(BuildTriangle(1, 0, 0, 0, 0, 0, 0, 1, 0)));
@@ -611,7 +611,7 @@ TEST(HashTableTests, LookupRequiresCanonicalVertexOrder) {
 		" outer loop\n  vertex 0 0 0\n  vertex 0 1 0\n  vertex 1 0 0\n endloop\n"
 		"endsolid order\n");
 	HashTable table(1'000'000);
-	table.Construct(file.path().string());
+	table.Build(file.path().string());
 
 	const Triangle unnormalized{ Point3{ 1, 0, 0 }, Point3{ 0, 1, 0 }, Point3{ 0, 0, 0 } };
 	EXPECT_FALSE(table.Lookup(unnormalized));
@@ -631,7 +631,7 @@ TEST(HashTableTests, LookupHonorsToleranceAndQuantization) {
 		"endsolid tolerance\n");
 
 	HashTable table(1'000'000);
-	table.Construct(file.path().string());
+	table.Build(file.path().string());
 
 	Triangle stored = BuildTriangle(0, 0, 0, 0, 1, 0, 1, 0, 0);
 	Triangle near = BuildTriangle(0, 0, 0, 0, 1, 0, 1.0 + EPSILON / 10.0, 0, 0);
@@ -663,7 +663,7 @@ TEST(HashTableTests, DuplicateAndDistinctTrianglesAreRetained) {
 		"endsolid triangles\n");
 
 	HashTable table(1'000'000);
-	table.Construct(file.path().string());
+	table.Build(file.path().string());
 	EXPECT_TRUE(table.Lookup(BuildTriangle(2, 0, 0, 0, 2, 0, 0, 0, 0)));
 	EXPECT_TRUE(table.Lookup(BuildTriangle(5, 5, 0, 6, 5, 0, 5, 6, 0)));
 }
@@ -675,10 +675,10 @@ TEST(HashTableTests, ConstructingEmptyStlClearsPreviouslyLoadedTriangles) {
 
 	HashTable table(1'000'000);
 	const Triangle previous = BuildTriangle(0, 0, 0, 1, 0, 0, 0, 1, 0);
-	table.Construct(populated.path().string());
+	table.Build(populated.path().string());
 	ASSERT_TRUE(table.Lookup(previous));
 
-	table.Construct(empty.path().string());
+	table.Build(empty.path().string());
 	EXPECT_FALSE(table.Lookup(previous));
 }
 
@@ -687,8 +687,8 @@ TEST(HashTableTests, FailedReconstructionPreservesExistingLookups) {
 		"solid state\n  outer loop\n   vertex 0 0 0\n   vertex 1 0 0\n   vertex 0 1 0\n  endloop\nendsolid state\n");
 
 	HashTable table(1'000'000);
-	table.Construct(file.path().string());
-	EXPECT_THROW(table.Construct("missing_reconstruction_file.stl"), std::invalid_argument);
+	table.Build(file.path().string());
+	EXPECT_THROW(table.Build("missing_reconstruction_file.stl"), std::invalid_argument);
 	EXPECT_TRUE(table.Lookup(BuildTriangle(0, 0, 0, 1, 0, 0, 0, 1, 0)));
 }
 
@@ -704,10 +704,10 @@ TEST(HashTableTests, MalformedRecordsDuringReconstructionDoNotDiscardParsedFacet
 	HashTable table(1'000'000);
 	const Triangle oldTriangle = BuildTriangle(0, 0, 0, 1, 0, 0, 0, 1, 0);
 	const Triangle parsedTriangle = BuildTriangle(5, 5, 0, 6, 5, 0, 5, 6, 0);
-	table.Construct(original.path().string());
+	table.Build(original.path().string());
 	ASSERT_TRUE(table.Lookup(oldTriangle));
 
-	EXPECT_NO_THROW(table.Construct(malformed.path().string()));
+	EXPECT_NO_THROW(table.Build(malformed.path().string()));
 	EXPECT_FALSE(table.Lookup(oldTriangle));
 	EXPECT_TRUE(table.Lookup(parsedTriangle));
 }
@@ -721,10 +721,10 @@ TEST(HashTableTests, ReconstructingWithDifferentStlReplacesPreviousContents) {
 	HashTable table(1'000'000);
 	const Triangle oldTriangle = BuildTriangle(0, 0, 0, 1, 0, 0, 0, 1, 0);
 	const Triangle newTriangle = BuildTriangle(5, 5, 0, 6, 5, 0, 5, 6, 0);
-	table.Construct(first.path().string());
+	table.Build(first.path().string());
 	ASSERT_TRUE(table.Lookup(oldTriangle));
 
-	table.Construct(second.path().string());
+	table.Build(second.path().string());
 	EXPECT_FALSE(table.Lookup(oldTriangle));
 	EXPECT_TRUE(table.Lookup(newTriangle));
 }
@@ -735,9 +735,9 @@ TEST(HashTableTests, ReconstructingSameStlKeepsItsTrianglesLookupable) {
 	HashTable table(1'000'000);
 	const Triangle triangle = BuildTriangle(0, 0, 0, 1, 0, 0, 0, 1, 0);
 
-	table.Construct(file.path().string());
+	table.Build(file.path().string());
 	ASSERT_TRUE(table.Lookup(triangle));
-	EXPECT_NO_THROW(table.Construct(file.path().string()));
+	EXPECT_NO_THROW(table.Build(file.path().string()));
 	EXPECT_TRUE(table.Lookup(triangle));
 }
 
@@ -752,14 +752,14 @@ TEST(HashTableTests, IndependentlyConstructedTablesKeepSeparateContents) {
 	const Triangle firstTriangle = BuildTriangle(0, 0, 0, 1, 0, 0, 0, 1, 0);
 	const Triangle secondTriangle = BuildTriangle(5, 5, 0, 6, 5, 0, 5, 6, 0);
 
-	firstTable.Construct(firstFile.path().string());
-	secondTable.Construct(secondFile.path().string());
+	firstTable.Build(firstFile.path().string());
+	secondTable.Build(secondFile.path().string());
 	EXPECT_TRUE(firstTable.Lookup(firstTriangle));
 	EXPECT_FALSE(firstTable.Lookup(secondTriangle));
 	EXPECT_FALSE(secondTable.Lookup(firstTriangle));
 	ASSERT_TRUE(secondTable.Lookup(secondTriangle));
 
-	firstTable.Construct(emptyFile.path().string());
+	firstTable.Build(emptyFile.path().string());
 	EXPECT_FALSE(firstTable.Lookup(firstTriangle));
 	EXPECT_TRUE(secondTable.Lookup(secondTriangle));
 }
@@ -772,7 +772,7 @@ TEST(HashTableTests, CollisionsRetainOnlyPrimarySlot) {
 		"endsolid collisions\n");
 
 	HashTable table(1);
-	table.Construct(file.path().string());
+	table.Build(file.path().string());
 	EXPECT_TRUE(table.Lookup(BuildTriangle(0, 0, 0, 1, 0, 0, 0, 1, 0)));
 }
 
@@ -780,13 +780,13 @@ TEST(HashTableTests, MalformedAndIncompleteFacetsDoNotMatchIntendedTriangle) {
 	TemporaryStlFile malformed(
 		"solid malformed\n  outer loop\n   vertex 0 0 0\n   vertex 1 0 0\n   not-a-vertex 0 1 0\n  endloop\nendsolid malformed\n");
 	HashTable malformedTable(1'000'000);
-	EXPECT_NO_THROW(malformedTable.Construct(malformed.path().string()));
+	EXPECT_NO_THROW(malformedTable.Build(malformed.path().string()));
 	EXPECT_FALSE(malformedTable.Lookup(BuildTriangle(0, 0, 0, 1, 0, 0, 0, 1, 0)));
 
 	TemporaryStlFile incomplete(
 		"solid incomplete\n  outer loop\n   vertex 0 0 0\n   vertex 1 0 0\n  endloop\nendsolid incomplete\n");
 	HashTable incompleteTable(1'000'000);
-	EXPECT_NO_THROW(incompleteTable.Construct(incomplete.path().string()));
+	EXPECT_NO_THROW(incompleteTable.Build(incomplete.path().string()));
 	EXPECT_FALSE(incompleteTable.Lookup(BuildTriangle(0, 0, 0, 1, 0, 0, 0, 1, 0)));
 }
 
@@ -800,7 +800,7 @@ TEST(HashTableTests, IncompleteFacetCurrentlyStoresPhantomTriangleWithStaleVerte
 		" outer loop\n  vertex 10 0 0\n  vertex 20 0 0\n endloop\n"
 		"endsolid incomplete\n");
 	HashTable table(65'536);
-	table.Construct(file.path().string());
+	table.Build(file.path().string());
 
 	EXPECT_TRUE(table.Lookup(BuildTriangle(1, 0, 0, 2, 0, 0, 3, 0, 0)));
 	EXPECT_TRUE(table.Lookup(BuildTriangle(3, 0, 0, 10, 0, 0, 20, 0, 0)));
@@ -813,7 +813,7 @@ TEST(HashTableTests, DISABLED_IncompleteFacetMustNotProducePhantomTriangle) {
 		" outer loop\n  vertex 10 0 0\n  vertex 20 0 0\n endloop\n"
 		"endsolid incomplete\n");
 	HashTable table(65'536);
-	table.Construct(file.path().string());
+	table.Build(file.path().string());
 
 	EXPECT_TRUE(table.Lookup(BuildTriangle(1, 0, 0, 2, 0, 0, 3, 0, 0)));
 	EXPECT_FALSE(table.Lookup(BuildTriangle(3, 0, 0, 10, 0, 0, 20, 0, 0)));
@@ -828,7 +828,7 @@ TEST(HashTableTests, FollowingValidFacetRemainsLookupableAfterIncompleteFacet) {
 	HashTable table(1'000'000);
 	const Triangle validTriangle = BuildTriangle(0, 0, 0, 1, 0, 0, 0, 1, 0);
 
-	table.Construct(file.path().string());
+	table.Build(file.path().string());
 
 	EXPECT_TRUE(table.Lookup(validTriangle));
 }
@@ -841,7 +841,7 @@ TEST(HashTableTests, SupportsNegativeCoordinatesAndDegenerateTriangles) {
 		"endsolid edge\n");
 
 	HashTable table(1'000'000);
-	table.Construct(file.path().string());
+	table.Build(file.path().string());
 	EXPECT_TRUE(table.Lookup(BuildTriangle(-3.5, -2.25, 1.125, -2.5, -2.25, 1.125, -3.5, -1.25, 1.125)));
 	EXPECT_TRUE(table.Lookup(BuildTriangle(0, 0, 0, 0, 0, 0, 0, 0, 0)));
 }
@@ -856,7 +856,7 @@ TEST(HashTableTests, LookupSupportsTrianglesWithTwoRepeatedVertices) {
 		" endloop\n"
 		"endsolid repeated_vertex\n");
 	HashTable table(1'000'000);
-	table.Construct(file.path().string());
+	table.Build(file.path().string());
 
 	EXPECT_TRUE(table.Lookup(BuildTriangle(0, 0, 0, 0, 0, 0, 1, 0, 0)));
 	EXPECT_TRUE(table.Lookup(BuildTriangle(1, 0, 0, 0.0000001, 0, 0, 0, 0, 0)));
@@ -873,7 +873,7 @@ TEST(HashTableTests, ConstructsAndLooksUpNegativeScientificNotationVertices) {
 		"endsolid negative_scientific\n");
 
 	HashTable table(1'000'000);
-	table.Construct(file.path().string());
+	table.Build(file.path().string());
 
 	const Triangle exact = BuildTriangle(
 		-1.0, -2.0, -3.0,
@@ -897,7 +897,7 @@ TEST(HashTableTests, ConstructsAndLooksUpNegativeScientificNotationVertices) {
 
 TEST(HashTableTests, LoadsKnownTriangleAndCRLFFromWavyFixture) {
 	HashTable table(1'000'000);
-	table.Construct(WavySurfacePath().string());
+	table.Build(WavySurfacePath().string());
 
 	Triangle known = BuildTriangle(0, 0, 0, 1, 0, 0.6661729, 1, 1, 0.6646931);
 	Triangle missing = BuildTriangle(9, 9, 9, 9, 9, 9.1, 9, 9.1, 9);
@@ -929,7 +929,7 @@ TEST(HashTableTests, NegativeCoordinateLookupRejectsOutsideTolerance) {
 		"solid negative\n  outer loop\n   vertex -3.5 -2.25 1.125\n   vertex -2.5 -2.25 1.125\n   vertex -3.5 -1.25 1.125\n  endloop\nendsolid negative\n");
 
 	HashTable table(1'000'000);
-	table.Construct(file.path().string());
+	table.Build(file.path().string());
 	const Triangle outside = BuildTriangle(
 		-3.5, -2.25, 1.125,
 		-2.5, -2.25, 1.125,
@@ -947,7 +947,7 @@ TEST(HashTableTests, NegativeCoordinatesWithinToleranceRemainLookupable) {
 		" endloop\n"
 		"endsolid negative_near\n");
 	HashTable table(1'000'000);
-	table.Construct(file.path().string());
+	table.Build(file.path().string());
 
 	const Triangle nearby = BuildTriangle(
 		-3.5, -2.25, 1.125 - EPSILON / 10.0,
@@ -969,7 +969,7 @@ TEST(HashTableTests, AcquiresCRLFSTLContent) {
 		"endsolid crlf\r\n");
 
 	HashTable table(1'024);
-	table.Construct(file.path().string());
+	table.Build(file.path().string());
 	EXPECT_TRUE(table.Lookup(BuildTriangle(10.5, -4.25, 2.125, 11.5, -4.25, 2.125, 10.5, -3.25, 2.125)));
 }
 
@@ -1129,7 +1129,7 @@ TEST(HashTests, Mix64IsDeterministicForZero) {
 TEST(HashTableTests, ZeroSizedTableWithNoFacetsIsSafe) {
 	TemporaryStlFile empty("solid empty\nendsolid empty\n");
 	HashTable table(0);
-	EXPECT_NO_THROW(table.Construct(empty.path().string()));
+	EXPECT_NO_THROW(table.Build(empty.path().string()));
 }
 
 TEST(HashTableTests, FacetWithoutOuterLoopDoesNotCreateTriangle) {
@@ -1139,7 +1139,7 @@ TEST(HashTableTests, FacetWithoutOuterLoopDoesNotCreateTriangle) {
 		" endfacet\n"
 		"endsolid no_loop\n");
 	HashTable table(1'024);
-	EXPECT_NO_THROW(table.Construct(file.path().string()));
+	EXPECT_NO_THROW(table.Build(file.path().string()));
 	EXPECT_FALSE(table.Lookup(BuildTriangle(0, 0, 0, 1, 0, 0, 0, 1, 0)));
 	EXPECT_FALSE(table.Lookup(Triangle{}));
 }
@@ -1151,7 +1151,7 @@ TEST(HashTableTests, MultipleTrianglesInOneStlAreAllLookedUp) {
 		" outer loop\n  vertex 5 5 0\n  vertex 6 5 0\n  vertex 5 6 0\n endloop\n"
 		"endsolid multiple\n");
 	HashTable table(1'000'000);
-	table.Construct(file.path().string());
+	table.Build(file.path().string());
 	EXPECT_TRUE(table.Lookup(BuildTriangle(0, 0, 0, 1, 0, 0, 0, 1, 0)));
 	EXPECT_TRUE(table.Lookup(BuildTriangle(5, 5, 0, 6, 5, 0, 5, 6, 0)));
 }
@@ -1163,7 +1163,7 @@ TEST(HashTableTests, OneBucketCollisionDoesNotRetainSecondTriangle) {
 		" outer loop\n  vertex 5 5 0\n  vertex 6 5 0\n  vertex 5 6 0\n endloop\n"
 		"endsolid collision\n");
 	HashTable table(1);
-	table.Construct(file.path().string());
+	table.Build(file.path().string());
 	EXPECT_TRUE(table.Lookup(BuildTriangle(0, 0, 0, 1, 0, 0, 0, 1, 0)));
 	EXPECT_FALSE(table.Lookup(BuildTriangle(5, 5, 0, 6, 5, 0, 5, 6, 0)));
 }
@@ -1178,7 +1178,7 @@ TEST(HashTableTests, OneBucketCollisionRetainsTheFirstTriangleInFileOrder) {
 	const Triangle firstTriangle = BuildTriangle(5, 5, 0, 6, 5, 0, 5, 6, 0);
 	const Triangle secondTriangle = BuildTriangle(0, 0, 0, 1, 0, 0, 0, 1, 0);
 
-	table.Construct(file.path().string());
+	table.Build(file.path().string());
 	EXPECT_TRUE(table.Lookup(firstTriangle));
 	EXPECT_FALSE(table.Lookup(secondTriangle));
 }
@@ -1196,11 +1196,11 @@ TEST(HashTableTests, ReconstructingOneBucketTableReplacesPreviousCollisionOccupa
 	const Triangle firstTriangle = BuildTriangle(0, 0, 0, 1, 0, 0, 0, 1, 0);
 	const Triangle secondTriangle = BuildTriangle(5, 5, 0, 6, 5, 0, 5, 6, 0);
 
-	table.Construct(first.path().string());
+	table.Build(first.path().string());
 	ASSERT_TRUE(table.Lookup(firstTriangle));
 	EXPECT_FALSE(table.Lookup(secondTriangle));
 
-	table.Construct(second.path().string());
+	table.Build(second.path().string());
 	EXPECT_FALSE(table.Lookup(firstTriangle));
 	EXPECT_TRUE(table.Lookup(secondTriangle));
 }
@@ -1212,21 +1212,21 @@ TEST(HashTableTests, DuplicateStlFacetsRemainLookupable) {
 		" outer loop\n  vertex 0 2 0\n  vertex 0 0 0\n  vertex 2 0 0\n endloop\n"
 		"endsolid duplicates\n");
 	HashTable table(1'000'000);
-	table.Construct(file.path().string());
+	table.Build(file.path().string());
 	EXPECT_TRUE(table.Lookup(BuildTriangle(2, 0, 0, 0, 2, 0, 0, 0, 0)));
 }
 
 TEST(HashTableTests, DefaultTriangleIsRejectedInEmptyTable) {
 	TemporaryStlFile empty("solid empty\nendsolid empty\n");
 	HashTable table(1'024);
-	table.Construct(empty.path().string());
+	table.Build(empty.path().string());
 	const Triangle defaultTriangle;
 	EXPECT_FALSE(table.Lookup(defaultTriangle));
 }
 
 TEST(HashTableTests, WavyFixtureLookupSucceedsAfterQueryNormalization) {
 	HashTable table(1'000'000);
-	table.Construct(WavySurfacePath().string());
+	table.Build(WavySurfacePath().string());
 	const Triangle reordered = BuildTriangle(
 		1.0, 1.0, 0.6646931,
 		0.0, 0.0, 0.0,
@@ -1236,7 +1236,7 @@ TEST(HashTableTests, WavyFixtureLookupSucceedsAfterQueryNormalization) {
 
 TEST(HashTableTests, WavyFixtureReturnsFalseForAbsentTriangle) {
 	HashTable table(1'000'000);
-	table.Construct(WavySurfacePath().string());
+	table.Build(WavySurfacePath().string());
 	const Triangle missing = BuildTriangle(9, 9, 9, 9, 9, 9.1, 9, 9.1, 9);
 	EXPECT_FALSE(table.Lookup(missing));
 }
@@ -1315,7 +1315,7 @@ TEST(HashTableTests, NonVertexStlLinesAreIgnored) {
 		" endloop\n"
 		"endsolid ignored\n");
 	HashTable table(1'000'000);
-	table.Construct(file.path().string());
+	table.Build(file.path().string());
 	EXPECT_TRUE(table.Lookup(BuildTriangle(0, 0, 0, 1, 0, 0, 0, 1, 0)));
 	EXPECT_FALSE(table.Lookup(BuildTriangle(99, 99, 99, 98, 99, 99, 99, 98, 99)));
 }
@@ -1332,7 +1332,7 @@ TEST(HashTableTests, InterleavedNonVertexRecordPreventsIntendedTriangleLookup) {
 		"endsolid interleaved_records\n");
 	HashTable table(1'000'000);
 
-	ASSERT_NO_THROW(table.Construct(file.path().string()));
+	ASSERT_NO_THROW(table.Build(file.path().string()));
 	// Parsing stops at the interleaved record, leaving one real vertex plus two default origins;
 	// the trailing vertex lines are ignored by the outer scan.
 	EXPECT_TRUE(table.Lookup(BuildTriangle(0, 0, 0, 0, 0, 0, 0, 0, 0)));
@@ -1349,7 +1349,7 @@ TEST(HashTableTests, MalformedVertexRecordThrowsAfterPreservingParsedFacets) {
 		"endsolid malformed_vertex\n");
 	HashTable table(1'000'000);
 
-	EXPECT_THROW(table.Construct(file.path().string()), std::system_error);
+	EXPECT_THROW(table.Build(file.path().string()), std::system_error);
 	EXPECT_TRUE(table.Lookup(BuildTriangle(0, 0, 0, 1, 0, 0, 0, 1, 0)));
 	EXPECT_FALSE(table.Lookup(BuildTriangle(2, 2, 2, 3, 2, 2, 2, 3, 2)));
 }
@@ -1368,10 +1368,10 @@ TEST(HashTableTests, MalformedReconstructionLeavesOnlyItsSuccessfullyParsedPrefi
 	const Triangle originalTriangle = BuildTriangle(0, 0, 0, 1, 0, 0, 0, 1, 0);
 	const Triangle parsedReplacement = BuildTriangle(5, 5, 0, 6, 5, 0, 5, 6, 0);
 
-	table.Construct(original.path().string());
+	table.Build(original.path().string());
 	ASSERT_TRUE(table.Lookup(originalTriangle));
 
-	EXPECT_THROW(table.Construct(malformedReplacement.path().string()), std::system_error);
+	EXPECT_THROW(table.Build(malformedReplacement.path().string()), std::system_error);
 	EXPECT_FALSE(table.Lookup(originalTriangle));
 	EXPECT_TRUE(table.Lookup(parsedReplacement));
 }
@@ -1383,7 +1383,7 @@ TEST(HashTableTests, MalformedLaterRecordDoesNotRemoveEarlierInsertedTriangle) {
 		" outer loop\n  vertex 2 2 2\n  vertex 3 2 2\n  invalid 2 3 2\n endloop\n"
 		"endsolid partial\n");
 	HashTable table(1'000'000);
-	EXPECT_NO_THROW(table.Construct(file.path().string()));
+	EXPECT_NO_THROW(table.Build(file.path().string()));
 	EXPECT_TRUE(table.Lookup(BuildTriangle(0, 0, 0, 1, 0, 0, 0, 1, 0)));
 }
 
@@ -1397,7 +1397,7 @@ TEST(HashTableTests, MalformedFacetRecordDoesNotCompleteATriangle) {
 		" endloop\n"
 		"endsolid malformed_facet\n");
 	HashTable table(1'000'000);
-	EXPECT_NO_THROW(table.Construct(file.path().string()));
+	EXPECT_NO_THROW(table.Build(file.path().string()));
 	EXPECT_FALSE(table.Lookup(BuildTriangle(2, 2, 2, 3, 2, 2, 2, 3, 2)));
 }
 
@@ -1407,7 +1407,7 @@ TEST(HashTableTests, LookupUsesQuantizedEqualityAcrossCellBoundaries) {
 		" outer loop\n  vertex 0 0 0\n  vertex 0 1 0\n  vertex 1.0000001 0 0\n endloop\n"
 		"endsolid quantized_cells\n");
 	HashTable table(1'000'000);
-	table.Construct(file.path().string());
+	table.Build(file.path().string());
 
 	const Triangle sameCell = BuildTriangle(0, 0, 0, 0, 1, 0, 1.0000004, 0, 0);
 	const Triangle adjacentCell = BuildTriangle(0, 0, 0, 0, 1, 0, 1.0000006, 0, 0);
@@ -1421,7 +1421,7 @@ TEST(HashTableTests, WithinQuantizedCellLookupWorksForEachVertexCoordinate) {
 		" outer loop\n  vertex 0 0 0\n  vertex 0 1 0\n  vertex 1 0 0\n endloop\n"
 		"endsolid tolerance_axes\n");
 	HashTable table(1'000'000);
-	table.Construct(file.path().string());
+	table.Build(file.path().string());
 
 	const Triangle firstVertex = BuildTriangle(0, 0, EPSILON / 10.0, 0, 1, 0, 1, 0, 0);
 	const Triangle secondVertex = BuildTriangle(0, 0, 0, 0, 1.0 + EPSILON / 10.0, 0, 1, 0, 0);
@@ -1441,7 +1441,7 @@ TEST(HashTableTests, ConstructsAndLooksUpScientificNotationWithFlexibleWhitespac
 		"\tendloop\n"
 		"endsolid formatted\n");
 	HashTable table(4'096);
-	table.Construct(file.path().string());
+	table.Build(file.path().string());
 	EXPECT_TRUE(table.Lookup(BuildTriangle(
 		12.5, -0.25, 3.0,
 		13.25, -0.25, 3.0,
@@ -1454,7 +1454,7 @@ TEST(HashTableTests, ConstructsAndLooksUpStlWithoutFinalNewline) {
 		" outer loop\n  vertex 0 0 0\n  vertex 1 0 0\n  vertex 0 1 0\n endloop\n"
 		"endsolid no_final_newline");
 	HashTable table(1'000'000);
-	table.Construct(file.path().string());
+	table.Build(file.path().string());
 	EXPECT_TRUE(table.Lookup(BuildTriangle(0, 0, 0, 1, 0, 0, 0, 1, 0)));
 }
 
@@ -1554,7 +1554,7 @@ TEST(HashTableTests, ExactNegativeToleranceBoundaryMatchesSameQuantizedCell) {
 		"  vertex -1.000000e+00 -2.500000e+00 -3.000000e+00\n endloop\n"
 		"endsolid negative_boundary\n");
 	HashTable table(4'096);
-	table.Construct(file.path().string());
+	table.Build(file.path().string());
 
 	const Triangle exactNegativeBoundary = BuildTriangle(
 		-1.0000004, -2.0000004, -3.0000004,
@@ -1581,10 +1581,10 @@ TEST(HashTableTests, MalformedFirstReconstructionClearsPreviousContents) {
 	HashTable table(1'000'000);
 	const Triangle originalTriangle = BuildTriangle(0, 0, 0, 1, 0, 0, 0, 1, 0);
 
-	table.Construct(original.path().string());
+	table.Build(original.path().string());
 	ASSERT_TRUE(table.Lookup(originalTriangle));
 
-	EXPECT_THROW(table.Construct(malformedReplacement.path().string()), std::system_error);
+	EXPECT_THROW(table.Build(malformedReplacement.path().string()), std::system_error);
 	EXPECT_FALSE(table.Lookup(originalTriangle));
 	EXPECT_FALSE(table.Lookup(BuildTriangle(5, 5, 0, 6, 5, 0, 5, 6, 0)));
 }
@@ -1595,7 +1595,7 @@ TEST(HashTableTests, NearAndOutsideToleranceRemainDistinctAcrossAllAxes) {
 		" outer loop\n  vertex 10 20 30\n  vertex 11 20 30\n  vertex 10 21 30\n endloop\n"
 		"endsolid axes\n");
 	HashTable table(1'000'000);
-	table.Construct(file.path().string());
+	table.Build(file.path().string());
 
 	const Triangle inside = BuildTriangle(
 		10.0 - EPSILON / 10.0, 20.0, 30.0,
@@ -1766,7 +1766,7 @@ OracleComparison CompareTableAgainstOracle(std::uint32_t tableSize,
 	const std::vector<Triangle>& stored, const std::vector<Triangle>& probes) {
 	TemporaryStlFile file(BuildStl(stored));
 	HashTable table(tableSize);
-	table.Construct(file.path().string());
+	table.Build(file.path().string());
 
 	OracleTable oracle(tableSize);
 	for (const Triangle& triangle : stored)
@@ -2198,7 +2198,7 @@ TEST(HashTableModelTests, InCellPerturbationsHitAndOutOfCellPerturbationsMiss) {
 	const std::vector<Triangle> stored = RandomGridTriangles(300, 21);
 	TemporaryStlFile file(BuildStl(stored));
 	HashTable table(tableSize);
-	table.Construct(file.path().string());
+	table.Build(file.path().string());
 	OracleTable oracle(tableSize);
 	for (const Triangle& triangle : stored)
 		oracle.Insert(triangle);
@@ -2221,7 +2221,7 @@ TEST(HashTableModelTests, EveryVertexPermutationOfAStoredTriangleIsFoundAfterNor
 	const std::vector<Triangle> stored = RandomGridTriangles(100, 31);
 	TemporaryStlFile file(BuildStl(stored));
 	HashTable table(1'000'003);
-	table.Construct(file.path().string());
+	table.Build(file.path().string());
 
 	for (const Triangle& triangle : stored) {
 		std::array<int, 3> order{ 0, 1, 2 };
@@ -2240,7 +2240,7 @@ TEST(HashTableModelTests, FixtureLookupsMatchIndependentParserAndOracle) {
 
 	constexpr std::uint32_t tableSize = 1'000'000;
 	HashTable table(tableSize);
-	table.Construct(fixture.string());
+	table.Build(fixture.string());
 	OracleTable oracle(tableSize);
 	for (const Triangle& facet : facets)
 		oracle.Insert(facet);
@@ -2263,7 +2263,7 @@ TEST(HashTableModelTests, FixtureLookupsMatchIndependentParserAndOracle) {
 TEST(HashTableModelTests, DISABLED_EveryFixtureFacetMustBeFound) {
 	const std::filesystem::path fixture = WavySurfacePath();
 	HashTable table(1'000'000);
-	table.Construct(fixture.string());
+	table.Build(fixture.string());
 	std::size_t missing = 0;
 	for (const Triangle& facet : ParseFacetsIndependently(fixture))
 		missing += table.Lookup(facet) ? 0 : 1;
@@ -2275,7 +2275,7 @@ TEST(HashTableModelTests, ConcurrentConstLookupsAreConsistent) {
 	const std::vector<Triangle> stored = RandomGridTriangles(500, 41);
 	TemporaryStlFile file(BuildStl(stored));
 	HashTable table(tableSize);
-	table.Construct(file.path().string());
+	table.Build(file.path().string());
 	OracleTable oracle(tableSize);
 	for (const Triangle& triangle : stored)
 		oracle.Insert(triangle);
@@ -2314,7 +2314,7 @@ TEST(HashTableTests, OuterLoopRecordMayCarryTrailingText) {
 	TemporaryStlFile file(
 		"solid trailing\n outer loop extra words\n  vertex 0 0 0\n  vertex 1 0 0\n  vertex 0 1 0\n endloop\n");
 	HashTable table(65'536);
-	table.Construct(file.path().string());
+	table.Build(file.path().string());
 	EXPECT_TRUE(table.Lookup(BuildTriangle(0, 0, 0, 1, 0, 0, 0, 1, 0)));
 }
 
@@ -2322,14 +2322,14 @@ TEST(HashTableTests, Utf8ByteOrderMarkBeforeSolidLineIsHarmless) {
 	TemporaryStlFile file(
 		"\xEF\xBB\xBFsolid bom\n outer loop\n  vertex 0 0 0\n  vertex 1 0 0\n  vertex 0 1 0\n endloop\nendsolid bom\n");
 	HashTable table(65'536);
-	table.Construct(file.path().string());
+	table.Build(file.path().string());
 	EXPECT_TRUE(table.Lookup(BuildTriangle(0, 0, 0, 1, 0, 0, 0, 1, 0)));
 }
 
 TEST(HashTableTests, VertexRecordsOutsideAnOuterLoopAreIgnored) {
 	TemporaryStlFile file("solid loose\n vertex 0 0 0\n vertex 1 0 0\n vertex 0 1 0\nendsolid loose\n");
 	HashTable table(65'536);
-	table.Construct(file.path().string());
+	table.Build(file.path().string());
 	EXPECT_FALSE(table.Lookup(BuildTriangle(0, 0, 0, 1, 0, 0, 0, 1, 0)));
 	EXPECT_FALSE(table.Lookup(Triangle{}));
 }
@@ -2338,7 +2338,7 @@ TEST(HashTableTests, UppercaseKeywordsAreNotRecognized) {
 	TemporaryStlFile file(
 		"SOLID upper\n OUTER LOOP\n  VERTEX 0 0 0\n  VERTEX 1 0 0\n  VERTEX 0 1 0\n ENDLOOP\nENDSOLID upper\n");
 	HashTable table(65'536);
-	EXPECT_NO_THROW(table.Construct(file.path().string()));
+	EXPECT_NO_THROW(table.Build(file.path().string()));
 	EXPECT_FALSE(table.Lookup(BuildTriangle(0, 0, 0, 1, 0, 0, 0, 1, 0)));
 }
 
@@ -2351,15 +2351,15 @@ TEST(HashTableTests, BinaryGarbageIsIgnoredWithoutStoringAnything) {
 	TemporaryStlFile file(garbage);
 	HashTable table(65'536);
 
-	EXPECT_NO_THROW(table.Construct(file.path().string()));
+	EXPECT_NO_THROW(table.Build(file.path().string()));
 	EXPECT_FALSE(table.Lookup(Triangle{}));
 	EXPECT_FALSE(table.Lookup(BuildTriangle(0, 0, 0, 1, 0, 0, 0, 1, 0)));
 }
 
 TEST(HashTableTests, EmptyPathAndMissingDirectoryThrowInvalidArgument) {
 	HashTable table(1'024);
-	EXPECT_THROW(table.Construct(""), std::invalid_argument);
-	EXPECT_THROW(table.Construct("definitely-missing-directory\\missing.stl"), std::invalid_argument);
+	EXPECT_THROW(table.Build(""), std::invalid_argument);
+	EXPECT_THROW(table.Build("definitely-missing-directory\\missing.stl"), std::invalid_argument);
 }
 
 TEST(HashTableTests, PathsContainingSpacesAreSupported) {
@@ -2371,7 +2371,7 @@ TEST(HashTableTests, PathsContainingSpacesAreSupported) {
 	}
 
 	HashTable table(65'536);
-	EXPECT_NO_THROW(table.Construct(path.string()));
+	EXPECT_NO_THROW(table.Build(path.string()));
 	EXPECT_TRUE(table.Lookup(BuildTriangle(0, 0, 0, 1, 0, 0, 0, 1, 0)));
 
 	std::error_code error;
@@ -2388,7 +2388,7 @@ TEST(HashTableTests, MissingEndloopSwallowsTheFollowingOuterLoopAndLosesThatFace
 		" outer loop\n  vertex 5 5 0\n  vertex 6 5 0\n  vertex 5 6 0\n endloop\n"
 		"endsolid missing_endloop\n");
 	HashTable table(65'536);
-	table.Construct(file.path().string());
+	table.Build(file.path().string());
 
 	EXPECT_TRUE(table.Lookup(BuildTriangle(0, 0, 0, 1, 0, 0, 0, 1, 0)));
 	EXPECT_FALSE(table.Lookup(BuildTriangle(5, 5, 0, 6, 5, 0, 5, 6, 0)));
@@ -2397,19 +2397,19 @@ TEST(HashTableTests, MissingEndloopSwallowsTheFollowingOuterLoopAndLosesThatFace
 TEST(HashTableTests, FacetWithoutVerticesCurrentlyStoresDegenerateOriginTriangle) {
 	TemporaryStlFile emptyFacet("solid empty_facet\n outer loop\n endloop\nendsolid empty_facet\n");
 	HashTable emptyFacetTable(65'536);
-	emptyFacetTable.Construct(emptyFacet.path().string());
+	emptyFacetTable.Build(emptyFacet.path().string());
 	EXPECT_TRUE(emptyFacetTable.Lookup(Triangle{}));
 
 	TemporaryStlFile truncated("solid truncated\n outer loop\n");
 	HashTable truncatedTable(65'536);
-	truncatedTable.Construct(truncated.path().string());
+	truncatedTable.Build(truncated.path().string());
 	EXPECT_TRUE(truncatedTable.Lookup(Triangle{}));
 }
 
 TEST(HashTableTests, DISABLED_FacetWithoutVerticesMustNotStoreAnyTriangle) {
 	TemporaryStlFile emptyFacet("solid empty_facet\n outer loop\n endloop\nendsolid empty_facet\n");
 	HashTable table(65'536);
-	table.Construct(emptyFacet.path().string());
+	table.Build(emptyFacet.path().string());
 	EXPECT_FALSE(table.Lookup(Triangle{}));
 }
 
@@ -2420,7 +2420,7 @@ TEST(HashTableTests, StaleVertexPhantomAlsoAppliesToFacetsWithOneVertex) {
 		" outer loop\n  vertex 50 0 0\n endloop\n"
 		"endsolid one_vertex\n");
 	HashTable table(65'536);
-	table.Construct(file.path().string());
+	table.Build(file.path().string());
 
 	// Slots 1 and 2 are inherited from the previous facet after it was normalized to (1,2,3).
 	EXPECT_TRUE(table.Lookup(BuildTriangle(50, 0, 0, 2, 0, 0, 3, 0, 0)));
@@ -2437,7 +2437,7 @@ TEST(HashTableTests, DISABLED_ZeroSizedTableWithFacetsMustNotCrash) {
 	TemporaryStlFile file(
 		"solid zero\n outer loop\n  vertex 0 0 0\n  vertex 1 0 0\n  vertex 0 1 0\n endloop\n");
 	HashTable table(0);
-	EXPECT_NO_THROW(table.Construct(file.path().string()));
+	EXPECT_NO_THROW(table.Build(file.path().string()));
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -2452,7 +2452,7 @@ TEST(ConsoleTests, SuccessfulRunPrintsTheThreeReportLinesInOrder) {
 
 	EXPECT_EQ(result.exitCode, EXIT_SUCCESS);
 	EXPECT_TRUE(std::regex_match(result.standardOutput, std::regex(
-		"Hash table construction: [0-9]+ ms\\nGiven triangle exists\\.\\nTriangle lookup: [0-9]+ ns\\n")))
+		"Hash table build: [0-9]+ ms\\nGiven triangle found\\.\\nTriangle lookup: [0-9]+ ns\\n")))
 		<< result.standardOutput;
 }
 
@@ -2464,7 +2464,7 @@ TEST(ConsoleTests, MissingTriangleRunPrintsNotExistsInTheSameFormat) {
 
 	EXPECT_EQ(result.exitCode, EXIT_SUCCESS);
 	EXPECT_TRUE(std::regex_match(result.standardOutput, std::regex(
-		"Hash table construction: [0-9]+ ms\\nGiven triangle NOT exists\\.\\nTriangle lookup: [0-9]+ ns\\n")))
+		"Hash table build: [0-9]+ ms\\nGiven triangle NOT found\\.\\nTriangle lookup: [0-9]+ ns\\n")))
 		<< result.standardOutput;
 }
 
@@ -2474,7 +2474,7 @@ TEST(ConsoleTests, FindsKnownFixtureTriangleWithUnorderedQueryVertices) {
 		"{{1,1,0.6646931}{0,0,0}{1,0,0.6661729}}" });
 
 	EXPECT_EQ(result.exitCode, EXIT_SUCCESS);
-	EXPECT_NE(result.standardOutput.find("Given triangle exists."), std::string::npos);
+	EXPECT_NE(result.standardOutput.find("Given triangle found."), std::string::npos);
 	EXPECT_TRUE(result.standardError.empty());
 }
 
@@ -2485,7 +2485,7 @@ TEST(ConsoleTests, CrLfStlFilesAreSupported) {
 		"GeometricHashTable.exe", file.path().string(), "{{0,0,0}{1,0,0}{0,1,0}}" });
 
 	EXPECT_EQ(result.exitCode, EXIT_SUCCESS);
-	EXPECT_NE(result.standardOutput.find("Given triangle exists."), std::string::npos);
+	EXPECT_NE(result.standardOutput.find("Given triangle found."), std::string::npos);
 }
 
 TEST(ConsoleTests, AcceptsBracedCoordinateDelimitersAndIgnoresTrailingText) {
@@ -2499,7 +2499,7 @@ TEST(ConsoleTests, AcceptsBracedCoordinateDelimitersAndIgnoresTrailingText) {
 		const ConsoleResult result = RunConsole({
 			"GeometricHashTable.exe", file.path().string(), query });
 		EXPECT_EQ(result.exitCode, EXIT_SUCCESS) << query;
-		EXPECT_NE(result.standardOutput.find("Given triangle exists."), std::string::npos) << query;
+		EXPECT_NE(result.standardOutput.find("Given triangle found."), std::string::npos) << query;
 	}
 }
 
@@ -2510,8 +2510,8 @@ TEST(ConsoleTests, OutOfRangeQueryNumberCurrentlyProducesLookupReport) {
 
 	EXPECT_EQ(result.exitCode, EXIT_SUCCESS);
 	EXPECT_TRUE(result.standardError.empty());
-	EXPECT_NE(result.standardOutput.find("Hash table construction:"), std::string::npos);
-	EXPECT_NE(result.standardOutput.find("Given triangle NOT exists."), std::string::npos);
+	EXPECT_NE(result.standardOutput.find("Hash table build:"), std::string::npos);
+	EXPECT_NE(result.standardOutput.find("Given triangle NOT found."), std::string::npos);
 	EXPECT_NE(result.standardOutput.find("Triangle lookup:"), std::string::npos);
 }
 
@@ -2537,7 +2537,7 @@ TEST(ConsoleTests, QueryMatchingParserPhantomTriangleReportsExists) {
 		"GeometricHashTable.exe", file.path().string(), "{{3,0,0}{10,0,0}{20,0,0}}" });
 
 	EXPECT_EQ(result.exitCode, EXIT_SUCCESS);
-	EXPECT_NE(result.standardOutput.find("Given triangle exists."), std::string::npos);
+	EXPECT_NE(result.standardOutput.find("Given triangle found."), std::string::npos);
 }
 
 TEST(ConsoleTests, EmptyTriangleArgumentShowsUsageAndFails) {
@@ -2555,7 +2555,7 @@ TEST(ConsoleTests, TruncatedTriangleArgumentCurrentlyProducesLookupReport) {
 		"GeometricHashTable.exe", file.path().string(), "{{0,0,0}{1,0,0}" });
 
 	EXPECT_EQ(result.exitCode, EXIT_SUCCESS);
-	EXPECT_NE(result.standardOutput.find("Given triangle NOT exists."), std::string::npos);
+	EXPECT_NE(result.standardOutput.find("Given triangle NOT found."), std::string::npos);
 	EXPECT_TRUE(result.standardError.empty());
 }
 

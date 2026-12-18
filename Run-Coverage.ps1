@@ -194,7 +194,7 @@ $missingSourcePaths = @($expectedSourcePaths | Where-Object { -not $coveredSourc
 if ($missingSourcePaths.Count -gt 0) {
 	throw "Coverage report is missing expected production sources: $($missingSourcePaths -join ', ')"
 }
-$expectedHashTableFunctions = @("Construct", "_Initialize", "_LoadTriangles", "Lookup")
+$expectedHashTableFunctions = @("Build", "_Initialize", "_LoadTriangles", "Lookup")
 $missingHashTableFunctions = @($expectedHashTableFunctions | Where-Object { -not $coveredHashTableFunctions.ContainsKey($_) })
 if ($missingHashTableFunctions.Count -gt 0) {
 	throw "Coverage report is missing HashTable functions: $($missingHashTableFunctions -join ', '). Use an unoptimized Debug coverage build."

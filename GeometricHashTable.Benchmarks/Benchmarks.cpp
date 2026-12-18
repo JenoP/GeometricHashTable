@@ -261,15 +261,15 @@ void RunIndependentTableValidation()
 	HashTable firstTable(65'536);
 	HashTable secondTable(65'536);
 
-	firstTable.Construct(firstFile.path().string());
-	secondTable.Construct(secondFile.path().string());
+	firstTable.Build(firstFile.path().string());
+	secondTable.Build(secondFile.path().string());
 	if (!firstTable.Lookup(firstTriangle) || firstTable.Lookup(secondTriangle) ||
 		secondTable.Lookup(firstTriangle) || !secondTable.Lookup(secondTriangle))
 	{
 		throw std::runtime_error("Independent-table benchmark validation failed before reconstruction.");
 	}
 
-	firstTable.Construct(emptyFile.path().string());
+	firstTable.Build(emptyFile.path().string());
 	if (firstTable.Lookup(firstTriangle) || !secondTable.Lookup(secondTriangle))
 		throw std::runtime_error("Independent-table benchmark validation failed after reconstruction.");
 
@@ -292,14 +292,14 @@ int RunConstructionBenchmarks(const BenchmarkOptions& options)
 
 	{
 		HashTable warmup(TABLE_SIZE);
-		warmup.Construct(options.stlPath.string());
+		warmup.Build(options.stlPath.string());
 	}
 
 	for (std::size_t iteration = 0; iteration < options.constructionIterations; ++iteration)
 	{
 		HashTable table(TABLE_SIZE);
 		const auto start = Clock::now();
-		table.Construct(options.stlPath.string());
+		table.Build(options.stlPath.string());
 		const auto end = Clock::now();
 		samples.push_back(std::chrono::duration_cast<Duration>(end - start).count() / 1'000'000.0);
 	}
@@ -313,7 +313,7 @@ int RunConstructionBenchmarks(const BenchmarkOptions& options)
 		const std::vector<Triangle> sampleTriangles = LoadLookupTriangles(options.stlPath, 1);
 		const Triangle& sampleTriangle = sampleTriangles.front();
 		HashTable reusedTable(TABLE_SIZE);
-		reusedTable.Construct(options.stlPath.string());
+		reusedTable.Build(options.stlPath.string());
 		if (!reusedTable.Lookup(sampleTriangle))
 			throw std::runtime_error("Construction reuse benchmark warmup lookup failed.");
 
@@ -322,7 +322,7 @@ int RunConstructionBenchmarks(const BenchmarkOptions& options)
 		for (std::size_t iteration = 0; iteration < options.constructionIterations; ++iteration)
 		{
 			const auto start = Clock::now();
-			reusedTable.Construct(options.stlPath.string());
+			reusedTable.Build(options.stlPath.string());
 			const auto end = Clock::now();
 			reuseSamples.push_back(
 				std::chrono::duration_cast<Duration>(end - start).count() / 1'000'000.0);
@@ -338,7 +338,7 @@ int RunConstructionBenchmarks(const BenchmarkOptions& options)
 		for (std::size_t iteration = 0; iteration < options.constructionIterations; ++iteration)
 		{
 			const auto start = Clock::now();
-			reusedTable.Construct(emptyStl.path().string());
+			reusedTable.Build(emptyStl.path().string());
 			const auto end = Clock::now();
 			emptyReuseSamples.push_back(
 				std::chrono::duration_cast<Duration>(end - start).count() / 1'000'000.0);
@@ -358,7 +358,7 @@ int RunConstructionBenchmarks(const BenchmarkOptions& options)
 		for (std::size_t iteration = 0; iteration < options.constructionIterations; ++iteration)
 		{
 			const auto start = Clock::now();
-			reusedTable.Construct(replacementStl.path().string());
+			reusedTable.Build(replacementStl.path().string());
 			const auto end = Clock::now();
 			replacementSamples.push_back(
 				std::chrono::duration_cast<Duration>(end - start).count() / 1'000'000.0);
@@ -369,7 +369,7 @@ int RunConstructionBenchmarks(const BenchmarkOptions& options)
 
 		try
 		{
-			reusedTable.Construct("benchmark_missing_reconstruction_file.stl");
+			reusedTable.Build("benchmark_missing_reconstruction_file.stl");
 			throw std::runtime_error("Missing reconstruction benchmark unexpectedly succeeded.");
 		}
 		catch (const std::invalid_argument&)
@@ -388,7 +388,7 @@ int RunConstructionBenchmarks(const BenchmarkOptions& options)
 		{
 			HashTable table(tableSize);
 			const auto start = Clock::now();
-			table.Construct(options.stlPath.string());
+			table.Build(options.stlPath.string());
 			const auto end = Clock::now();
 			scalingSamples.push_back(
 				std::chrono::duration_cast<Duration>(end - start).count() / 1'000'000.0);
@@ -512,7 +512,7 @@ void RunNegativeScientificLookupBenchmarks(std::size_t iterations)
 		" endloop\n"
 		"endsolid negative_scientific\n");
 	HashTable table(4'096);
-	table.Construct(file.path().string());
+	table.Build(file.path().string());
 
 	const Triangle negativeHit = BuildTriangle(
 		-1.0, -2.0, -3.0,
@@ -551,7 +551,7 @@ void RunInterleavedRecordLookupBenchmarks(std::size_t iterations)
 		"  endloop\n"
 		"endsolid interleaved_records\n");
 	HashTable table(4'096);
-	table.Construct(file.path().string());
+	table.Build(file.path().string());
 
 	const Triangle retained = BuildTriangle(0, 0, 0, 0, 0, 0, 0, 0, 0);
 	const Triangle partial = BuildTriangle(0, 0, 0, 0, 0, 0, 1, 0, 0);
@@ -571,7 +571,7 @@ void RunInterleavedRecordLookupBenchmarks(std::size_t iterations)
 		" outer loop\n  vertex 0 0 0\n  vertex 1 0 0\n  vertex 0 1 0\n endloop\n"
 		"endsolid incomplete_then_valid\n");
 	HashTable recoveryTable(4'096);
-	recoveryTable.Construct(incompleteThenValid.path().string());
+	recoveryTable.Build(incompleteThenValid.path().string());
 	const Triangle followingFacet = BuildTriangle(0, 0, 0, 1, 0, 0, 0, 1, 0);
 	const Triangle phantomFacet = BuildTriangle(0, 0, 0, 20, 20, 20, 21, 20, 20);
 	std::cout << "\nIncomplete-facet recovery validation (" << iterations << " iterations)\n";
@@ -587,7 +587,7 @@ void RunInterleavedRecordLookupBenchmarks(std::size_t iterations)
 		" outer loop\n  vertex 5 5 0\n  vertex 6 5 0\n  vertex 5 6 0\n endloop\n"
 		"endsolid missing_endloop\n");
 	HashTable swallowTable(4'096);
-	swallowTable.Construct(missingEndloop.path().string());
+	swallowTable.Build(missingEndloop.path().string());
 	std::cout << "\nMissing-endloop validation (" << iterations << " iterations)\n";
 	RunLookupBenchmark("lookup-before-missing-endloop-hit", swallowTable,
 		BuildTriangle(0, 0, 0, 1, 0, 0, 0, 1, 0), iterations, true);
@@ -596,7 +596,7 @@ void RunInterleavedRecordLookupBenchmarks(std::size_t iterations)
 
 	TemporaryStlFile emptyFacet("solid empty_facet\n outer loop\n endloop\nendsolid empty_facet\n");
 	HashTable emptyFacetTable(4'096);
-	emptyFacetTable.Construct(emptyFacet.path().string());
+	emptyFacetTable.Build(emptyFacet.path().string());
 	std::cout << "\nEmpty-facet validation (" << iterations << " iterations)\n";
 	RunLookupBenchmark("lookup-empty-facet-origin-hit", emptyFacetTable, Triangle{}, iterations, true);
 }
@@ -612,7 +612,7 @@ void RunRepeatedVertexLookupBenchmarks(std::size_t iterations)
 		" endloop\n"
 		"endsolid repeated_vertex\n");
 	HashTable table(4'096);
-	table.Construct(file.path().string());
+	table.Build(file.path().string());
 
 	const Triangle repeatedVertexHit = BuildTriangle(0, 0, 0, 0, 0, 0, 1, 0, 0);
 	const Triangle sameCellHit = BuildTriangle(1, 0, 0, 0.0000001, 0, 0, 0, 0, 0);
@@ -633,7 +633,7 @@ void RunCollisionLookupBenchmarks(std::size_t iterations)
 		" outer loop\n  vertex 5 5 0\n  vertex 6 5 0\n  vertex 5 6 0\n endloop\n"
 		"endsolid collision\n");
 	HashTable table(1);
-	table.Construct(file.path().string());
+	table.Build(file.path().string());
 
 	const Triangle originTriangle = BuildTriangle(0, 0, 0, 1, 0, 0, 0, 1, 0);
 	const Triangle offsetTriangle = BuildTriangle(5, 5, 0, 6, 5, 0, 5, 6, 0);
@@ -647,7 +647,7 @@ void RunCollisionLookupBenchmarks(std::size_t iterations)
 		" outer loop\n  vertex 0 0 0\n  vertex 1 0 0\n  vertex 0 1 0\n endloop\n"
 		"endsolid reversed_collision\n");
 	HashTable reversedTable(1);
-	reversedTable.Construct(reversedFile.path().string());
+	reversedTable.Build(reversedFile.path().string());
 	RunLookupBenchmark("lookup-one-bucket-reversed-primary-hit", reversedTable,
 		offsetTriangle, iterations, true);
 	RunLookupBenchmark("lookup-one-bucket-reversed-displaced-miss", reversedTable,
@@ -662,7 +662,7 @@ int RunLookupBenchmarks(const BenchmarkOptions& options)
 	RunCollisionLookupBenchmarks(options.lookupIterations);
 
 	HashTable table(TABLE_SIZE);
-	table.Construct(options.stlPath.string());
+	table.Build(options.stlPath.string());
 
 	const std::vector<Triangle> firstTriangle = LoadLookupTriangles(options.stlPath, 1);
 	const Triangle known = firstTriangle.front();
@@ -724,7 +724,7 @@ int RunLookupBenchmarks(const BenchmarkOptions& options)
 	for (const uint32_t tableSize : { 250'000u, 1'000'000u, 4'000'000u })
 	{
 		HashTable sizedTable(tableSize);
-		sizedTable.Construct(options.stlPath.string());
+		sizedTable.Build(options.stlPath.string());
 		const std::string knownName = "lookup-known-table-" +
 			(tableSize >= 1'000'000
 				? std::to_string(tableSize / 1'000'000) + "m"
@@ -1423,7 +1423,7 @@ void RunFixtureParserAndTableValidation(const BenchmarkOptions& options)
 	}
 
 	HashTable table(TABLE_SIZE);
-	table.Construct(options.stlPath.string());
+	table.Build(options.stlPath.string());
 	const ReferenceSlots slots = BuildReferenceSlots(independent, TABLE_SIZE);
 	const std::size_t hits = ValidateAgainstReference("fixture", table, slots, TABLE_SIZE, independent);
 
@@ -1450,7 +1450,7 @@ void RunSyntheticStlConstructionWorkload(std::size_t runs)
 	for (std::size_t run = 0; run < runs; ++run)
 	{
 		const auto start = Clock::now();
-		table.Construct(file.path().string());
+		table.Build(file.path().string());
 		const auto end = Clock::now();
 		samples.push_back(std::chrono::duration_cast<Duration>(end - start).count() / 1'000'000.0);
 
