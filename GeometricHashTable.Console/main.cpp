@@ -97,7 +97,7 @@ int main(int argc, char* argv[])
 		auto lookupNs = ElapsedTime<NanoSec>(start, Clock::now());
 
 		std::cout << "Hash table construction: " << constructMs << " ms" << '\n';
-		std::cout << "Given triangle " << (found ? "" : "NOT ") << "exists." << '\n';
+		std::cout << "Given triangle " << (found ? "" : "NOT ") << "found." << '\n';
 		std::cout << "Triangle lookup: " << lookupNs << " ns" << '\n';
 
 		return EXIT_SUCCESS;
