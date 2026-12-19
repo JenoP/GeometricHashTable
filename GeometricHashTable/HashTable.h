@@ -5,9 +5,11 @@
 #include <optional>
 
 
+using Triangle = Geometry::Triangle;
+
+
 // Dense, flat, memory efficient, cache friendly, super fast Hash table targeting higher Cache-hit rates.
 // Having given that Hash function is collision-free, implementation is heavily optimized for Lookups.
-
 
 class HashTable
 {
@@ -17,7 +19,7 @@ public:
 	void Build(const std::string& stlFilePath);
 
 	[[nodiscard]]
-	bool Lookup(const Geometry::Triangle& triangle) const;
+	bool Lookup(const Triangle& triangle) const;
 
 private:
 	void _Initialize(const std::string& stlFilePath,
@@ -28,7 +30,7 @@ private:
 private:
 	const uint32_t m_tableCapacity = 0;
 
-	std::vector<std::optional<Geometry::Triangle>> m_Triangles;
+	std::vector<std::optional<Triangle>> m_Triangles;
 
 public:
 	HashTable(const HashTable&) = delete;
