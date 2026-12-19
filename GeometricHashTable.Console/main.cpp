@@ -61,10 +61,10 @@ Triangle ParseTriangle(const std::string& triangleStr)
 	return triangle;
 }
 
-template<typename Duration, typename Start, typename Stop>
-auto ElapsedTime(const Start& start, const Stop& end)
+template<typename DurationType, typename Time>
+auto ElapsedTime(const Time& start, const Time& end)
 {
-	return Chrono::duration_cast<Duration>(end - start).count();
+	return Chrono::duration_cast<DurationType>(end - start).count();
 }
 
 
@@ -99,7 +99,7 @@ int main(int argc, char* argv[])
 		auto lookupNs = ElapsedTime<NanoSec>(start, Clock::now());
 
 		std::cout << "Hash table build time: " << buildMs << " ms." << '\n';
-		std::cout << "Given triangle " << (found ? "" : "NOT ") << "found." << '\n';
+		std::cout << "Given triangle " << (found ? "" : "not ") << "found." << '\n';
 		std::cout << "Triangle lookup time: " << lookupNs << " ns." << '\n';
 
 		return EXIT_SUCCESS;
