@@ -35,8 +35,8 @@ static constexpr auto HASH_TABLE_CAPACITY = 1'000'000; // 1 Million.
 Triangle GetTriangle(const std::string& triangleStr)
 {
 	std::stringstream strStream(triangleStr);
+	
 	Triangle triangle;
-
 	unsigned index = 0;
 
 	char ch;
