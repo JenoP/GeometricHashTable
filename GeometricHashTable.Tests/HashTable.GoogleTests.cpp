@@ -2455,7 +2455,7 @@ TEST(ConsoleTests, SuccessfulRunPrintsTheThreeReportLinesInOrder) {
 
 	EXPECT_EQ(result.exitCode, EXIT_SUCCESS);
 	EXPECT_TRUE(std::regex_match(result.standardOutput, std::regex(
-		"Hash table build time: [0-9]+ ms\\nGiven triangle found\\.\\nTriangle lookup time: [0-9]+ ns\\n")))
+		"Hash table build time: [0-9]+ ms\\.\\nGiven triangle found\\.\\nTriangle lookup time: [0-9]+ ns\\.\\n")))
 		<< result.standardOutput;
 }
 
@@ -2467,7 +2467,7 @@ TEST(ConsoleTests, MissingTriangleRunPrintsNotExistsInTheSameFormat) {
 
 	EXPECT_EQ(result.exitCode, EXIT_SUCCESS);
 	EXPECT_TRUE(std::regex_match(result.standardOutput, std::regex(
-		"Hash table build time: [0-9]+ ms\\nGiven triangle NOT found\\.\\nTriangle lookup time: [0-9]+ ns\\n")))
+		"Hash table build time: [0-9]+ ms\\.\\nGiven triangle NOT found\\.\\nTriangle lookup time: [0-9]+ ns\\.\\n")))
 		<< result.standardOutput;
 }
 
