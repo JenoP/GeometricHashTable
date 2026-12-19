@@ -76,7 +76,7 @@ namespace Geometry
 		}
 	};
 
-	inline void GetTriangle(std::ifstream& stlFile, Triangle& triangle)
+	inline void ParseTriangle(std::ifstream& stlFile, Triangle& triangle)
 	{
 		std::string stlLine;
 		unsigned index = 0;

@@ -34,7 +34,7 @@ static constexpr auto HASH_TABLE_CAPACITY = 1'000'000; // 1 Million.
 //  "{1.000e+00,1.000e+00,6.646931e-01}"
 //  "{0.000e+00,1.000e+00,0.000e+00}}"
 
-Triangle GetTriangle(const std::string& triangleStr)
+Triangle ParseTriangle(const std::string& triangleStr)
 {
 	std::stringstream strStream(triangleStr);
 	
@@ -92,7 +92,7 @@ int main(int argc, char* argv[])
 		hashTable.Build(stlFilePath);
 		auto buildMs = ElapsedTime<MilliSec>(start, Clock::now());
 
-		const auto triangle = GetTriangle(triangleStr);
+		const auto triangle = ParseTriangle(triangleStr);
 
 		start = Clock::now();
 		auto found = hashTable.Lookup(triangle);

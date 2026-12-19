@@ -53,7 +53,7 @@ void HashTable::_LoadTriangles(std::ifstream& stlFile)
 	{
 		if (stlLine.starts_with(OUTER_LOOP_STR))
 		{
-			GetTriangle(stlFile, triangle);
+			ParseTriangle(stlFile, triangle);
 
 			auto& slot = m_Triangles[Hash(triangle, m_tableCapacity)];
 			if (!slot)
