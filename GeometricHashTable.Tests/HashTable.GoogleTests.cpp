@@ -134,12 +134,12 @@ Triangle ReadTriangle(const std::string& contents) {
 		throw std::runtime_error("Unable to open temporary STL file for triangle parsing.");
 
 	Triangle triangle;
-	GetTriangle(stlFile, triangle);
+	ParseTriangle(stlFile, triangle);
 	return triangle;
 }
 
 // Owns a temporary STL file together with an open stream positioned at its start, so tests can
-// inspect where GetTriangle() leaves the stream.
+// inspect where ParseTriangle() leaves the stream.
 class StlStream {
 public:
 	explicit StlStream(const std::string& contents)
@@ -225,7 +225,7 @@ std::vector<Triangle> RandomGridTriangles(std::size_t count, std::uint32_t seed)
 	return triangles;
 }
 
-// Parses an STL file with plain line scanning (no GetTriangle/HashTable) so it can serve as an
+// Parses an STL file with plain line scanning (no ParseTriangle/HashTable) so it can serve as an
 // independent reference for the production parser.
 std::vector<Triangle> ParseFacetsIndependently(const std::filesystem::path& path) {
 	std::ifstream input(path);
@@ -793,7 +793,7 @@ TEST(HashTableTests, MalformedAndIncompleteFacetsDoNotMatchIntendedTriangle) {
 	EXPECT_FALSE(incompleteTable.Lookup(BuildTriangle(0, 0, 0, 1, 0, 0, 0, 1, 0)));
 }
 
-// KNOWN DEFECT (characterization): HashTable reuses one Triangle across facets and GetTriangle only
+// KNOWN DEFECT (characterization): HashTable reuses one Triangle across facets and ParseTriangle only
 // overwrites the vertices it reads, so an incomplete facet inherits stale vertices and is stored as a
 // phantom triangle. The desired behavior is pinned by the DISABLED_ test below.
 TEST(HashTableTests, IncompleteFacetCurrentlyStoresPhantomTriangleWithStaleVertex) {
@@ -1070,7 +1070,7 @@ TEST(TriangleParsingTests, IncompleteCoordinatesThrowSystemError) {
 	EXPECT_THROW(ReadTriangle("vertex 1 2e 0\n"), std::system_error);
 }
 
-// Missing trailing coordinate makes GetTriangle pass first > last to std::from_chars (UB; aborts in Debug).
+// Missing trailing coordinate makes ParseTriangle pass first > last to std::from_chars (UB; aborts in Debug).
 TEST(TriangleParsingTests, DISABLED_MissingTrailingCoordinateMustThrowSystemError) {
 	EXPECT_THROW(ReadTriangle("vertex 1 2\n"), std::system_error);
 }
@@ -1080,7 +1080,7 @@ TEST(TriangleParsingTests, RetainsParsedCoordinatesWhenLaterCoordinateFails) {
 	std::ifstream stlFile(file.path());
 	Triangle triangle;
 
-	EXPECT_THROW(GetTriangle(stlFile, triangle), std::system_error);
+	EXPECT_THROW(ParseTriangle(stlFile, triangle), std::system_error);
 	EXPECT_DOUBLE_EQ(triangle[0].x, 4.0);
 	EXPECT_DOUBLE_EQ(triangle[0].y, 5.0);
 	EXPECT_DOUBLE_EQ(triangle[0].z, 0.0);
@@ -1680,8 +1680,8 @@ TEST(TriangleParsingTests, ConsecutiveTrianglesDoNotConsumeEachOthersVertices) {
 	ASSERT_TRUE(stream.is_open());
 	Triangle first;
 	Triangle second;
-	GetTriangle(stream, first);
-	GetTriangle(stream, second);
+	ParseTriangle(stream, first);
+	ParseTriangle(stream, second);
 
 	EXPECT_EQ(first, BuildTriangle(0, 0, 0, 1, 0, 0, 2, 0, 0));
 	EXPECT_EQ(second, BuildTriangle(3, 0, 0, 4, 0, 0, 5, 0, 0));
@@ -1800,7 +1800,7 @@ Triangle PerturbCoordinate(Triangle triangle, std::size_t coordinate, double del
 } // namespace
 
 // ---------------------------------------------------------------------------------------------
-// GetTriangle: stream contract of the record-oriented parser.
+// ParseTriangle: stream contract of the record-oriented parser.
 // ---------------------------------------------------------------------------------------------
 
 TEST(TriangleParsingTests, ConsumesTerminatorLineAndLeavesStreamAtNextRecord) {
@@ -1808,7 +1808,7 @@ TEST(TriangleParsingTests, ConsumesTerminatorLineAndLeavesStreamAtNextRecord) {
 		"vertex 2 0 0\nvertex 0 0 0\nvertex 1 0 0\nendloop\nendfacet\n");
 	Triangle triangle;
 
-	GetTriangle(input.stream(), triangle);
+	ParseTriangle(input.stream(), triangle);
 
 	EXPECT_EQ(triangle, BuildTriangle(0, 0, 0, 1, 0, 0, 2, 0, 0));
 	EXPECT_EQ(input.NextLine(), "endfacet");
@@ -1818,7 +1818,7 @@ TEST(TriangleParsingTests, ConsumesWhateverNonVertexLineEndsTheVertexRun) {
 	StlStream input("vertex 1 0 0\nvertex 2 0 0\nvertex 3 0 0\nanything at all\nendfacet\n");
 	Triangle triangle;
 
-	GetTriangle(input.stream(), triangle);
+	ParseTriangle(input.stream(), triangle);
 
 	EXPECT_EQ(input.NextLine(), "endfacet");
 }
@@ -1831,9 +1831,9 @@ TEST(TriangleParsingTests, ConsecutiveFacetBlocksParseIndependently) {
 	Triangle second;
 
 	EXPECT_EQ(input.NextLine(), "outer loop");
-	GetTriangle(input.stream(), first);
+	ParseTriangle(input.stream(), first);
 	EXPECT_EQ(input.NextLine(), "outer loop");
-	GetTriangle(input.stream(), second);
+	ParseTriangle(input.stream(), second);
 
 	EXPECT_EQ(first, BuildTriangle(0, 0, 0, 1, 0, 0, 2, 0, 0));
 	EXPECT_EQ(second, BuildTriangle(3, 0, 0, 4, 0, 0, 5, 0, 0));
@@ -1861,7 +1861,7 @@ TEST(TriangleParsingTests, EmptyStreamLeavesTriangleUnchanged) {
 	StlStream input("");
 	Triangle triangle = BuildTriangle(1, 2, 3, 4, 5, 6, 7, 8, 9);
 
-	EXPECT_NO_THROW(GetTriangle(input.stream(), triangle));
+	EXPECT_NO_THROW(ParseTriangle(input.stream(), triangle));
 
 	EXPECT_EQ(triangle, BuildTriangle(1, 2, 3, 4, 5, 6, 7, 8, 9));
 	EXPECT_TRUE(input.stream().eof());
@@ -1871,7 +1871,7 @@ TEST(TriangleParsingTests, ZeroVertexRecordsOnlyConsumeTheTerminatorAndNormalize
 	StlStream input("endloop\nendfacet\n");
 	Triangle triangle{ Point3{ 3, 0, 0 }, Point3{ 1, 0, 0 }, Point3{ 2, 0, 0 } };
 
-	GetTriangle(input.stream(), triangle);
+	ParseTriangle(input.stream(), triangle);
 
 	EXPECT_EQ(triangle, BuildTriangle(1, 0, 0, 2, 0, 0, 3, 0, 0));
 	EXPECT_EQ(input.NextLine(), "endfacet");
@@ -1881,7 +1881,7 @@ TEST(TriangleParsingTests, MissingTrailingVerticesKeepStaleSlotValuesFromPreviou
 	StlStream input("vertex 1 2 3\nendloop\n");
 	Triangle triangle{ Point3{ 7, 7, 7 }, Point3{ 8, 8, 8 }, Point3{ 9, 9, 9 } };
 
-	GetTriangle(input.stream(), triangle);
+	ParseTriangle(input.stream(), triangle);
 
 	// Slot 0 is overwritten; slots 1 and 2 are inherited from the caller's triangle.
 	EXPECT_EQ(triangle, BuildTriangle(1, 2, 3, 8, 8, 8, 9, 9, 9));
@@ -1891,7 +1891,7 @@ TEST(TriangleParsingTests, FacetParsedIntoReusedTriangleOverwritesAllThreeSlots)
 	StlStream input("vertex 1 2 3\nvertex 4 5 6\nvertex 7 8 9\nendloop\n");
 	Triangle triangle{ Point3{ 70, 70, 70 }, Point3{ 80, 80, 80 }, Point3{ 90, 90, 90 } };
 
-	GetTriangle(input.stream(), triangle);
+	ParseTriangle(input.stream(), triangle);
 
 	EXPECT_EQ(triangle, BuildTriangle(1, 2, 3, 4, 5, 6, 7, 8, 9));
 }
@@ -1918,7 +1918,7 @@ TEST(TriangleParsingTests, ExceptionLeavesStreamAfterTheOffendingLine) {
 	StlStream input("vertex 1 2 3\nvertex bad 0 0\nvertex 4 5 6\n");
 	Triangle triangle;
 
-	EXPECT_THROW(GetTriangle(input.stream(), triangle), std::system_error);
+	EXPECT_THROW(ParseTriangle(input.stream(), triangle), std::system_error);
 	EXPECT_EQ(input.NextLine(), "vertex 4 5 6");
 }
 
@@ -1972,7 +1972,7 @@ TEST(TriangleParsingTests, AnyRecordStartingWithVertexIsTreatedAsAVertex) {
 	EXPECT_EQ(triangle, BuildTriangle(1, 2, 3, 0, 0, 0, 0, 0, 0));
 }
 
-// DANGEROUS (disabled): more than three consecutive vertex records make GetTriangle index past the
+// DANGEROUS (disabled): more than three consecutive vertex records make ParseTriangle index past the
 // end of the Triangle. Run explicitly with --gtest_also_run_disabled_tests to demonstrate it; in a
 // Debug build the MSVC STL verification aborts the process.
 TEST(TriangleParsingTests, DISABLED_MoreThanThreeConsecutiveVertexRecordsMustNotWriteOutOfBounds) {

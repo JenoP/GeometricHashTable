@@ -448,7 +448,7 @@ std::vector<Triangle> LoadLookupTriangles(const std::filesystem::path& stlPath,
 		if (line.starts_with("outer loop"))
 		{
 			Triangle triangle;
-			GetTriangle(input, triangle);
+			ParseTriangle(input, triangle);
 			triangle.Normalize();
 			triangles.push_back(triangle);
 		}
@@ -558,7 +558,7 @@ void RunInterleavedRecordLookupBenchmarks(std::size_t iterations)
 	const Triangle intended = BuildTriangle(0, 0, 0, 1, 0, 0, 0, 1, 0);
 	const Triangle absent = BuildTriangle(5, 5, 5, 6, 5, 5, 5, 6, 5);
 	std::cout << "\nInterleaved STL record current-behavior validation (" << iterations << " iterations)\n";
-	// GetTriangle stops at the interleaved record, so no vertex of this facet is read before it and
+	// ParseTriangle stops at the interleaved record, so no vertex of this facet is read before it and
 	// the facet is stored as three default origin vertices.
 	RunLookupBenchmark("lookup-interleaved-parsed-hit", table, retained, iterations, true);
 	RunLookupBenchmark("lookup-interleaved-partial-miss", table, partial, iterations, false);
@@ -956,7 +956,7 @@ void RunHashBenchmarks(std::size_t iterations)
 		"vertex -1.000000e+00 -2.500000e-01 3.750000e+00\n");
 	std::ifstream parserInput(parserStl.path());
 	Triangle parsedTriangle;
-	GetTriangle(parserInput, parsedTriangle);
+	ParseTriangle(parserInput, parsedTriangle);
 	const auto hasExpectedParsedTriangle = [](const Triangle& triangle)
 	{
 		return triangle[0].x == -1.0 && triangle[0].y == -0.25 &&
@@ -966,7 +966,7 @@ void RunHashBenchmarks(std::size_t iterations)
 			triangle[2].z == 3.75;
 	};
 	if (!hasExpectedParsedTriangle(parsedTriangle))
-		throw std::runtime_error("GetTriangle benchmark validation failed.");
+		throw std::runtime_error("ParseTriangle benchmark validation failed.");
 
 	std::uint64_t parserChecksum = 0;
 	Triangle measuredTriangle;
@@ -975,7 +975,7 @@ void RunHashBenchmarks(std::size_t iterations)
 	{
 		parserInput.clear();
 		parserInput.seekg(0);
-		GetTriangle(parserInput, measuredTriangle);
+		ParseTriangle(parserInput, measuredTriangle);
 		parserChecksum += hashPoint(measuredTriangle[0], EPSILON);
 	}
 	const auto parserEnd = Clock::now();
@@ -984,13 +984,13 @@ void RunHashBenchmarks(std::size_t iterations)
 	if (parserChecksum != expectedParserChecksum ||
 		!hasExpectedParsedTriangle(measuredTriangle))
 	{
-		throw std::runtime_error("GetTriangle benchmark result mismatch.");
+		throw std::runtime_error("ParseTriangle benchmark result mismatch.");
 	}
 
 	const double parserNs = std::chrono::duration_cast<Duration>(
 		parserEnd - parserStart).count() / static_cast<double>(iterations);
 
-	std::cout << std::left << std::setw(34) << "GetTriangle-stream-parser"
+	std::cout << std::left << std::setw(34) << "ParseTriangle-stream-parser"
 		<< std::right << std::fixed << std::setprecision(3)
 		<< " time=" << parserNs << " ns/op"
 		<< " throughput=" << std::setprecision(2)
@@ -1253,7 +1253,7 @@ void RunConsecutiveParserWorkload(const char* name, bool longRecords, std::size_
 		Point3{ 3.0, 4.0, 5.0 } };
 	const Triangle second{ Point3{ -4.0, -3.0, -2.0 }, Point3{ 1.0, 2.0, 3.0 },
 		Point3{ 5.0, 6.0, 7.0 } };
-	// Each facet's vertex run must be closed by a non-vertex record (endloop); GetTriangle consumes it.
+	// Each facet's vertex run must be closed by a non-vertex record (endloop); ParseTriangle consumes it.
 	const std::string firstRecords = longRecords
 		? "vertex 3.000000000000000000e+00 4.000000000000000000e+00 5.000000000000000000e+00\n"
 		  "vertex -1.000000000000000000e+00 2.000000000000000000e+00 3.000000000000000000e+00\n"
@@ -1284,7 +1284,7 @@ void RunConsecutiveParserWorkload(const char* name, bool longRecords, std::size_
 			throw std::runtime_error(std::string("Unable to rewind parser workload: ") + name);
 		const auto start = Clock::now();
 		for (Triangle& triangle : results)
-			GetTriangle(input, triangle);
+			ParseTriangle(input, triangle);
 		const auto end = Clock::now();
 		for (std::size_t i = 0; i < results.size(); ++i)
 		{
@@ -1342,7 +1342,7 @@ std::vector<Triangle> RandomGridTriangles(std::size_t count, std::uint32_t seed)
 	return triangles;
 }
 
-// Line-based reference parser that deliberately shares no code with GetTriangle.
+// Line-based reference parser that deliberately shares no code with ParseTriangle.
 std::vector<Triangle> ParseFacetsIndependently(const std::filesystem::path& path)
 {
 	std::ifstream input(path);
@@ -1414,12 +1414,12 @@ void RunFixtureParserAndTableValidation(const BenchmarkOptions& options)
 	const std::vector<Triangle> viaParser = LoadLookupTriangles(options.stlPath,
 		std::numeric_limits<std::size_t>::max());
 	if (independent.size() != CountStlFacets(options.stlPath) || independent.size() != viaParser.size())
-		throw std::runtime_error("Fixture facet count differs between independent parser and GetTriangle.");
+		throw std::runtime_error("Fixture facet count differs between independent parser and ParseTriangle.");
 	for (std::size_t index = 0; index < independent.size(); ++index)
 	{
 		if (!ExactlyEqual(independent[index], viaParser[index]))
 			throw std::runtime_error("Fixture facet " + std::to_string(index) +
-				" differs between independent parser and GetTriangle.");
+				" differs between independent parser and ParseTriangle.");
 	}
 
 	HashTable table(TABLE_SIZE);
@@ -1493,7 +1493,7 @@ void RunFacetBlockParserWorkload(std::size_t runs)
 		{
 			if (line.starts_with("outer loop"))
 			{
-				GetTriangle(input, scratch);
+				ParseTriangle(input, scratch);
 				parsed.push_back(scratch);
 			}
 		}

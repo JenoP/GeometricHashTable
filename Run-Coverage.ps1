@@ -147,7 +147,7 @@ foreach ($module in @($coverageReport.results.modules.module)) {
 		}
 		if ($sourcePath -eq $expectedSourcePaths[2]) {
 			$coveredTriangleParser = $sourceFunctions | Where-Object {
-				$_.GetAttribute("name") -eq "GetTriangle"
+				$_.GetAttribute("name") -eq "ParseTriangle"
 			} | Select-Object -First 1
 		}
 		if ($sourcePath -eq $expectedSourcePaths[3]) {
@@ -207,9 +207,9 @@ foreach ($functionName in $expectedHashTableFunctions) {
 	}
 }
 if ($null -eq $coveredTriangleParser) {
-	throw "Coverage report is missing GetTriangle from GeometricHashTable\Triangle.h. Use an unoptimized Debug coverage build."
+	throw "Coverage report is missing ParseTriangle from GeometricHashTable\Triangle.h. Use an unoptimized Debug coverage build."
 }
-$requiredFunctions += [pscustomobject]@{ Name = "Triangle::GetTriangle"; Function = $coveredTriangleParser }
+$requiredFunctions += [pscustomobject]@{ Name = "Triangle::ParseTriangle"; Function = $coveredTriangleParser }
 if ($null -eq $coveredConsoleEntryPoint) {
 	throw "Coverage report is missing GeometricHashTableConsoleMain from GeometricHashTable.Console\main.cpp."
 }
