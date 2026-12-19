@@ -7,11 +7,13 @@
 #include "HashTable.h"
 
 
-using namespace Geometry;
+namespace Chrono = std::chrono;
 
-using Clock = std::chrono::steady_clock;
-using MilliSec = std::chrono::milliseconds;
-using NanoSec = std::chrono::nanoseconds;
+using Clock = Chrono::steady_clock;
+using MilliSec = Chrono::milliseconds;
+using NanoSec = Chrono::nanoseconds;
+
+using namespace Geometry;
 
 
 static constexpr auto CMD_LINE_USAGE =
@@ -62,7 +64,7 @@ Triangle GetTriangle(const std::string& triangleStr)
 template<typename Duration, typename Start, typename Stop>
 auto ElapsedTime(const Start& start, const Stop& end)
 {
-	return std::chrono::duration_cast<Duration>(end - start).count();
+	return Chrono::duration_cast<Duration>(end - start).count();
 }
 
 
