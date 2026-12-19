@@ -291,6 +291,7 @@ TEST(ConsoleTests, InvalidArgumentCountsAndMissingFilesShowUsageAndFail) {
 		EXPECT_TRUE(result.standardError.empty());
 	};
 
+	expectUsageAndFailure(RunConsole({}));
 	expectUsageAndFailure(RunConsole({ "GeometricHashTable.exe" }));
 	expectUsageAndFailure(RunConsole({
 		"GeometricHashTable.exe", "existing.stl" }));
@@ -326,7 +327,7 @@ TEST(ConsoleTests, ValidArgumentsReportMissingTriangle) {
 		"GeometricHashTable.exe", file.path().string(), "{{5,5,5}{6,5,5}{5,6,5}}" });
 
 	EXPECT_EQ(result.exitCode, EXIT_SUCCESS);
-	EXPECT_NE(result.standardOutput.find("Given triangle NOT found."), std::string::npos);
+	EXPECT_NE(result.standardOutput.find("Given triangle not found."), std::string::npos);
 	EXPECT_TRUE(result.standardError.empty());
 }
 
@@ -339,7 +340,7 @@ TEST(ConsoleTests, SkipsNonVertexRecordsDuringConstruction) {
 		"GeometricHashTable.exe", malformed.path().string(), "{{0,0,0}{1,0,0}{0,1,0}}" });
 
 	EXPECT_EQ(result.exitCode, EXIT_SUCCESS);
-	EXPECT_NE(result.standardOutput.find("Given triangle NOT found."), std::string::npos);
+	EXPECT_NE(result.standardOutput.find("Given triangle not found."), std::string::npos);
 	EXPECT_TRUE(result.standardError.empty());
 }
 
@@ -380,7 +381,7 @@ TEST(ConsoleTests, NegativeCoordinatesRespectQuantizedLookupTolerance) {
 		"GeometricHashTable.exe", file.path().string(),
 		"{{-1.0000006,-2.0,-3.0}{-1.5,-2.0,-3.0}{-1.0,-2.5,-3.0}}" });
 	EXPECT_EQ(outside.exitCode, EXIT_SUCCESS);
-	EXPECT_NE(outside.standardOutput.find("Given triangle NOT found."), std::string::npos);
+	EXPECT_NE(outside.standardOutput.find("Given triangle not found."), std::string::npos);
 }
 
 TEST(ConsoleTests, SignedQueryCoordinatesIncludeNegativeZeroAndLeadingPlus) {
@@ -2467,7 +2468,7 @@ TEST(ConsoleTests, MissingTriangleRunPrintsNotExistsInTheSameFormat) {
 
 	EXPECT_EQ(result.exitCode, EXIT_SUCCESS);
 	EXPECT_TRUE(std::regex_match(result.standardOutput, std::regex(
-		"Hash table build time: [0-9]+ ms\\.\\nGiven triangle NOT found\\.\\nTriangle lookup time: [0-9]+ ns\\.\\n")))
+		"Hash table build time: [0-9]+ ms\\.\\nGiven triangle not found\\.\\nTriangle lookup time: [0-9]+ ns\\.\\n")))
 		<< result.standardOutput;
 }
 
@@ -2514,7 +2515,7 @@ TEST(ConsoleTests, OutOfRangeQueryNumberCurrentlyProducesLookupReport) {
 	EXPECT_EQ(result.exitCode, EXIT_SUCCESS);
 	EXPECT_TRUE(result.standardError.empty());
 	EXPECT_NE(result.standardOutput.find("Hash table build time:"), std::string::npos);
-	EXPECT_NE(result.standardOutput.find("Given triangle NOT found."), std::string::npos);
+	EXPECT_NE(result.standardOutput.find("Given triangle not found."), std::string::npos);
 	EXPECT_NE(result.standardOutput.find("Triangle lookup time:"), std::string::npos);
 }
 
@@ -2558,7 +2559,7 @@ TEST(ConsoleTests, TruncatedTriangleArgumentCurrentlyProducesLookupReport) {
 		"GeometricHashTable.exe", file.path().string(), "{{0,0,0}{1,0,0}" });
 
 	EXPECT_EQ(result.exitCode, EXIT_SUCCESS);
-	EXPECT_NE(result.standardOutput.find("Given triangle NOT found."), std::string::npos);
+	EXPECT_NE(result.standardOutput.find("Given triangle not found."), std::string::npos);
 	EXPECT_TRUE(result.standardError.empty());
 }
 
