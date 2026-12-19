@@ -28,6 +28,13 @@ static constexpr auto CMD_LINE_USAGE =
 static constexpr auto HASH_TABLE_CAPACITY = 1'000'000; // 1 Million.
 
 
+int PrintUsageAndExit()
+{
+	std::cout << CMD_LINE_USAGE << '\n';
+	return EXIT_FAILURE;
+}
+
+
 // Creates a triangle from the specified command-line input.
 // Example:
 // "{{0.000e+00,0.000e+00,0.000e+00}"
@@ -75,15 +82,19 @@ int main(int argc, char* argv[])
 		std::ios_base::sync_with_stdio(false);
 		std::cin.tie(nullptr);
 
-		const auto stlFilePath = (argc == 3 ? argv[1] : "");
-		const auto triangleStr = (argc == 3 ? argv[2] : "");
+		if (argc != 3)
+		{
+			return PrintUsageAndExit();
+		}
+
+		const auto stlFilePath = argv[1];
+		const auto triangleStr = argv[2];
 
 		if (*stlFilePath == '\0' ||
 			!std::filesystem::is_regular_file(stlFilePath) ||
 			*triangleStr == '\0')
 		{
-			std::cout << CMD_LINE_USAGE << '\n';
-			return EXIT_FAILURE;
+			return PrintUsageAndExit();
 		}
 
 		HashTable hashTable(HASH_TABLE_CAPACITY);
